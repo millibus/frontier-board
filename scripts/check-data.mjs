@@ -87,6 +87,9 @@ for (const m of MODELS) {
     if (t.length === 3 && typeof t[2] !== "string") err(`${at}: note must be a string`);
     if (k === "ctx" && t[1] !== "ven") err(`${at}: context windows come from provider docs and must be "ven"`);
     if (k === "price" && /computed/i.test(t[2] || "") && t[1] !== "ven") err(`${at}: a price the board computed from list prices must be "ven"`);
+    if (["aaii", "costTask"].includes(k) && /v?5\.0\.2/.test(t[2] || "")) err(`${at}: v5.0.2 observation belongs in the separate versioned column`);
+    if (["aaii502", "costTask502"].includes(k) && !/v5\.0\.2/.test(t[2] || "")) err(`${at}: explicit v5.0.2 provenance required`);
+    if (k === "costTask502" && !m.s.aaii502) err(`${at}: requires a version-matched aaii502 observation`);
     const asof = latestDate(BENCH[k].asof), rel = relDate(m.rel);
     if (asof && rel && rel > asof) err(`${at}: model released ${m.rel} but BENCH.${k}.asof is "${BENCH[k].asof}" — bump asof`);
   }
