@@ -821,6 +821,7 @@ try {
     await p.keyboard.press(" ");
     if (!(await p.locator("#"+lastSub).isVisible())) bad("Space did not activate the focused chart tab");
     await p.click('#lens [data-v="api"]');
+    if (await p.locator('#ch-ctx .legend i').count()!==2 || !(await p.locator('#ch-ctx .legend').textContent()).includes('Grouped: open weights')) bad('missing ownership key for grouped context bars');
     // Every chart under both themes: exactly one visible panel, only dashed horizontal gridlines, real decodable opaque PNG.
     for (const theme of ["light", "dark"]) {
       await p.click(`.themesw [data-t="${theme}"]`);

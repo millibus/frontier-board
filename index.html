@@ -3604,6 +3604,9 @@ function chartInit(){
   $("#modelhelp").before($(".cmpreset"));
   $$(".cmpmove").forEach(b=>b.remove());
   $$(".legend",panel).forEach(l=>{ const frontier=!!$(".lk",l); l.innerHTML='<span>Provider colours · model shades</span>'+(frontier?'<span><i class="lk"></i>Pareto frontier</span>':''); });
+  const ctxKey=document.createElement("div"); ctxKey.className="legend";
+  ctxKey.innerHTML='<span>Individual bars: provider colours</span><span><i style="background:var(--accent)"></i>Grouped: proprietary</span><span><i style="background:var(--open)"></i>Grouped: open weights</span>';
+  $("#ch-ctx .cardhead").append(ctxKey);
   const nav=$("#jump"); nav.setAttribute("role","tablist"); nav.setAttribute("aria-label","Choose a chart");
   $$("a",nav).forEach(a=>{ const id=a.hash.slice(1), c=document.getElementById(id);
     a.id="chart-tab-"+id.slice(3); a.setAttribute("role","tab"); a.setAttribute("aria-controls",id);
@@ -3660,7 +3663,7 @@ async function chartPNG(){
   const swatch=e=>{const dot=$("i",e); if(!dot) return null; const s=getComputedStyle(dot); return {color:s.backgroundColor,stroke:s.borderTopColor,border:parseFloat(s.borderTopWidth)||0,size:Math.min(16,parseFloat(s.width)||9),circle:parseFloat(s.borderTopLeftRadius)>0,line:dot.classList.contains("lk")};};
   $$(".legend > span,.effkey > span",card).forEach(e=>add(e.textContent,{size:12,swatch:swatch(e)}));
   $$(".cmpctx",card).forEach(e=>{if(e.getClientRects().length) add(e.textContent,{size:11});});
-  $$(".axisgroups select,#efflvsel [aria-pressed='true']",card).forEach(e=>add(e.tagName==="SELECT"?e.selectedOptions[0].textContent:e.textContent,{size:12,bold:true}));
+  $$(".axisgroups select,select[id$='-effort'],#efflvsel [aria-pressed='true']",card).forEach(e=>add(e.tagName==="SELECT"?e.selectedOptions[0].textContent:e.textContent,{size:12,bold:true}));
   let image=null, imageY=y, imageH=0;
   if(source){
     const clone=source.cloneNode(true), nodes=[source,...source.querySelectorAll("*")], copies=[clone,...clone.querySelectorAll("*")];
