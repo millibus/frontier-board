@@ -1005,7 +1005,7 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
    ========================================================================= */
 
 const ASOF = "30 Nov 2026";
-const ASOF_NOTE = "30 Nov 2026 UTC · New task-resource charts use Artificial Analysis Index v5.0.2. Main board Index and effort comparisons retain their 24 Nov v5.0.1 snapshot. Copilot plans were checked 23 Nov; other plans 18 Nov.";
+const ASOF_NOTE = "30 Nov 2026 UTC · Added ERNIE 5.5 Flash Preview and Ling-3.2-air, corrected Command A+ pricing and context, and verified Airline and Banking records. New task charts use AA v5.0.2; main rankings retain their 24 Nov v5.0.1 snapshot. Copilot plans were checked 23 Nov; other plans 18 Nov.";
 
 const BENCH = {
   frontiercode2:{l:"FrontierCode 2.0",s:"FrontierCode 2.0",g:"coding",f:"pct",hi:1,src:"Vendor comparison tables",url:"https://www.anthropic.com/claude-fable-and-mythos-5-2",asof:"18 Nov 2026",d:"Maintainer-acceptance coding evaluation, version 2.0, with figures from launch tables published by Anthropic, OpenAI and Google DeepMind. Fable 5.2/5.1 use xhigh effort, Gemini 4 Carbon uses medium, and Gemini 4 Neon uses high. Not comparable to the original FrontierCode column.",warn:"Vendor-reported launch results; use each row’s effort and benchmark-version notes. Not an independent evaluation."},
@@ -1860,6 +1860,8 @@ const PLANS = [
 /* What changed, newest first. tag: add | rescale | data | move | feature */
 const CHANGELOG = [
 {d:"30 Nov 2026",items:[
+  ["add","ERNIE 5.5 Flash Preview and Ling-3.2-air bring the board to 100 models. Their AA v5.0.2 scores are kept apart from v5.0.1; Ling has no published cost or speed."],
+  ["data","GLM-5.3 Airline is 76.9% on OpenRouter’s dated auto-routing record. All 18 Banking scores match Sierra’s submissions. Command A+ has 128,000 context tokens and a rate-limited free public API. K2 Horizon’s hosted terms and six legacy HLE results remain unverified or unavailable; no values were inferred."],
   ["feature","Charts now show one plot at a time, with keyboard-selectable tabs, a desktop model sidebar, independent model and view resets, and PNG export in either theme."],
   ["data","Added a separate Artificial Analysis v5.0.2 snapshot: 158 source variants with same-run Index scores and published output tokens/task, inference time/task and total Index workload cost where available. Missing values are not estimated. The previous v5.0.1 board is not re-scored."]
 ]},
@@ -2591,6 +2593,8 @@ function renderBarsets(rows){
   set("#c-speed","speed",false,v=>Math.round(v)+" tok/s","Output speed");
   set("#c-ttft","ttft",true,v=>(v>=10?Math.round(v):v.toFixed(2))+" s","Time to first answer token",{dot:true,tfmt:v=>v+" s"});
   set("#c-blend","price",true,v=>"$"+v.toFixed(2),"Blended $/1M",{dot:true,tfmt:money});
+  const free=cur.filter(m=>val(m,"price")===0);
+  if(free.length) $("#c-blend").insertAdjacentHTML("beforeend",`<p class="sub zero-price">Not on the log axis ($0.00 blend): ${free.map(m=>esc(m.name)).join(", ")}. See model details for terms.</p>`);
   renderCtx(cur);
   ["#c-index","#c-speed","#c-ttft","#c-blend"].forEach(h=>wire($(h)));
 }
@@ -3690,6 +3694,7 @@ async function chartPNG(){
     imageH=source.viewBox.baseVal.height/source.viewBox.baseVal.width*max; y+=imageH+14;
   }else add($(".empty",card)?.textContent||"No measured data under these filters.");
   $$(".effnums li,.effmore > span,.effmore button,.efffrontlist,.frontlist",card).forEach(e=>add(e.textContent,{size:12,swatch:swatch(e)}));
+  if($(".zero-price",card)) add($(".zero-price",card).textContent,{size:12});
   add(`Frontier Board · Snapshot ${ASOF} · ${state.lens==="api"?"API prices":"Monthly plans"}`,{size:11});
   const H=Math.ceil(y+pad); canvas.width=Math.ceil(W*2); canvas.height=H*2; ctx.scale(2,2); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
   if(image) ctx.drawImage(image,pad,imageY,max,imageH);
