@@ -178,11 +178,11 @@ tbody tr.open > td{background:var(--accent-wash)}
 .legend{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--ink-2);flex-wrap:wrap}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
 svg{display:block;max-width:100%;height:auto}
-.gridline{stroke:var(--line);stroke-width:1}
+.gridline{stroke:var(--line-2);stroke-width:1;stroke-dasharray:3 5}
 .axline{stroke:var(--line-2);stroke-width:1}
 .quadline{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:3 4;opacity:.55}
 .axlab{fill:var(--ink-3);font-size:10.5px;font-family:"IBM Plex Mono",monospace}
-.axtitle{fill:var(--ink-2);font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-family:"IBM Plex Sans",sans-serif}
+.axtitle{fill:var(--ink-2);font-size:11px;font-weight:500;font-family:"IBM Plex Sans",sans-serif}
 .qlab{fill:var(--ink-3);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
 .ptlab{fill:var(--ink);font-size:11px;font-weight:500;font-family:"IBM Plex Sans",sans-serif;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
 .pt{stroke:var(--surface);stroke-width:2}
@@ -640,6 +640,42 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
   .covbtn{min-height:32px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* ---------- chart-first workspace ---------- */
+.charttools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.charttools h2{font-size:18px;letter-spacing:-.02em}.charttools p{margin:2px 0 0;color:var(--ink-2);font-size:12px}
+.charttools button{white-space:nowrap;min-height:36px}
+#jump{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;border-bottom:1px solid var(--line-2);gap:0;padding-bottom:1px;margin-bottom:18px}
+#jump a{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 13px;white-space:nowrap;min-height:44px}
+#jump a[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--ink);font-weight:600;background:var(--accent-wash)}
+.chartwork{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;align-items:start}
+.chartstage{min-width:0}.chartstage > .card{margin:0;padding:20px 22px;box-shadow:none;min-height:360px}
+.chartstage .cardhead{margin-bottom:18px}.chartstage .cardhead .sub{max-width:76ch}
+.chartabout{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-2)}
+.chartabout summary{cursor:pointer;font-weight:500}.chartabout .sub{max-width:85ch;margin:10px 0 0}
+.chartaside{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:16px;min-width:0;position:sticky;top:calc(var(--topH,96px) + var(--railH,52px) + 12px);max-height:calc(100dvh - var(--topH,96px) - var(--railH,52px) - 24px);overflow:auto}
+.asidehead{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.asidehead h3{font-size:14px;flex:1}.asidehead p{flex-basis:100%;font-size:12px;color:var(--ink-2);margin:5px 0 12px}
+.viewmodels{list-style:none;padding:0;margin:0}.viewmodels li{display:flex;align-items:baseline;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
+.viewmodels i{width:9px;height:9px;border-radius:50%;flex:none}.viewmodels small{display:block;color:var(--ink-3)}
+.chartaside #effpicked{margin:12px 0;max-height:155px;overflow:auto}.chartaside #effnote{display:block;margin:8px 0}
+.chartaside .pickbar{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin:14px 0}
+.chartaside .pickadd input{width:100%;min-width:0}.chartaside .cmpgrp{gap:6px}.chartaside .cmplab{flex-basis:100%;text-transform:none;letter-spacing:0;font-size:12px}
+.chartaside .cmpreset{margin-left:0}.chartaside .picklist{position:static;width:100%;max-height:300px;box-shadow:none;border:0;padding:0;margin-top:8px}
+.chartaside .picklist button{min-height:40px;flex-wrap:wrap}.chartaside .picklist .pm{margin-left:18px;font-size:10px;flex-basis:100%}
+.chartaside .cmpbody{display:flex;flex-direction:column}
+.cmpmove{display:none!important}
+.exportstatus{font-size:12px;color:var(--ink-2);margin:8px 0;min-height:18px}
+@media(max-width:1000px) and (min-width:701px){.chartwork{grid-template-columns:minmax(0,1fr) 270px}.chartstage > .card{padding:16px}}
+@media(max-width:700px){
+  .chartwork{display:block}.charttools{align-items:flex-start}.charttools h2{font-size:16px}.charttools p{max-width:26ch}
+  .charttools button{font-size:12px;padding:7px 10px}.chartstage > .card{padding:16px 12px;min-height:300px}
+  #jump{margin-bottom:12px}#jump a{padding:10px;font-size:12px}.chartstage .cardhead{margin-bottom:12px;gap:10px}
+  .chartaside{position:static;padding:0;border:0;max-height:none;overflow:visible}.chartaside > .asidehead,.chartaside > #viewmodels{display:none}
+  .chartaside .cmp.open .cmpbody{padding:12px 14px 28px;gap:16px}.chartaside .cmp.open .pickbar{display:contents}
+  .chartaside .cmp.open .picklist{max-height:none;margin-top:0}.chartaside .cmp.open .cmphead{flex-wrap:wrap}
+  .chartaside .cmp.open .cmphead h3{font-size:14px}.chartaside .cmp.open .cmphead .chip{font-size:12px;padding:6px 10px}
+  .chartaside .cmp.open .picklist button{min-height:46px}.chartaside .cmp.open .cmpbody > .pickbar:first-child{order:initial}
+  .chartaside .cmp.open .picklist .pm{margin-left:auto;flex-basis:auto}.chartaside .cmp.open .cmpbody > #efflist{order:4}
+}
 </style>
 </head>
 <body>
@@ -773,6 +809,7 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
   </section>
 
   <section class="panel" id="p-quad" role="tabpanel" aria-labelledby="t-quad">
+    <div class="charttools"><div><h2>Explore the models</h2><p>One question, one chart. Compare at your own pace.</p></div><button type="button" class="chip" id="download-chart">Download PNG</button></div>
     <nav class="jump" id="jump" aria-label="Charts">
       <a href="#ch-index">Intelligence</a><a href="#ch-effort">Effort levels</a><a href="#ch-effcost">Cost by effort</a><a href="#ch-efflat">Latency by effort</a><a href="#ch-efflevel">Same-effort ranking</a>
       <a href="#ch-price" data-lens="api">Intelligence vs price</a><a href="#ch-speedq">Intelligence vs speed</a><a href="#ch-speed">Output speed</a>
@@ -796,7 +833,7 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 
     <div class="card" id="ch-effcost">
       <div class="cardhead"><div><h2>Intelligence vs cost to run, by effort</h2>
-        <p class="sub">Each coloured line is one model walking up its effort levels against cost per index task; bigger dots are higher effort. Where a line runs flat, the extra effort buys cost without capability; where it doubles back, a lower setting cost more than a higher one. A model measured at one setting shows as a single dot. The controls below set which models and effort levels are compared and how both effort charts are drawn; the filters at the top of the page don't apply here. Hover a line or a name to isolate it.</p></div>
+        <p class="sub">Each line follows one model through its effort levels; bigger dots mean higher effort. A flat line buys cost without capability. Pick models and display settings in the model panel; both effort charts share them, independently of the page filters. Hover a line or name to isolate it, or select a point for details.</p></div>
         <div class="effkey" id="effkey2"></div></div>
       <div class="picked" id="effpicked"></div>
       <div class="cmpbar"><button type="button" class="chip cmpopen" aria-haspopup="dialog" aria-expanded="false" aria-controls="cmp">Models <b class="cmpn"></b></button>
@@ -804,7 +841,7 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
         <span class="picknote" id="effnote" aria-live="polite"></span></div>
       <div class="cmp" id="cmp" aria-label="Comparison: models and chart controls">
         <div class="cmphead"><h3>Models <span class="cmpn"></span></h3>
-          <button type="button" class="chip" data-cmp="reset" title="Restore the default models, effort levels, scale, Pareto line and labels, and clear the search">Reset comparison</button>
+          <button type="button" class="chip" data-cmp="reset-models" title="Restore the default models and clear the model search; keep display settings">Reset models</button>
           <button type="button" class="chip cmpdone" id="cmpdone">Done</button></div>
         <div class="cmpbody">
           <div class="pickbar">
@@ -816,7 +853,8 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
             <span class="cmpgrp" role="group" aria-label="Effort levels shown"><span class="cmplab">Effort</span><span id="cmpeff"></span></span>
             <span class="cmpgrp"><span class="cmplab">Scale</span><span class="seg" role="group" aria-label="Horizontal axis scale"><button type="button" data-scale="log" aria-pressed="true">Log</button><button type="button" data-scale="linear" aria-pressed="false">Linear</button></span></span>
             <span class="cmpgrp"><span class="cmplab">Show</span><button type="button" class="chip" data-cmp="pareto" aria-pressed="false">Pareto line</button><button type="button" class="chip" data-cmp="labels" aria-pressed="true">Labels</button></span>
-            <button type="button" class="chip cmpreset" data-cmp="reset" title="Restore the default models, effort levels, scale, Pareto line and labels, and clear the search">Reset comparison</button>
+            <button type="button" class="chip cmpreset" data-cmp="reset-models" title="Restore the default models and clear the model search; keep display settings">Reset models</button>
+            <button type="button" class="chip" data-cmp="reset-view" title="Restore effort levels, log scale, Pareto line and labels; keep selected models">Reset view</button>
           </div>
         </div>
       </div>
@@ -2358,7 +2396,7 @@ function scatterSvg(pts,o){
   const X=v=>ml+(lx(v)-x0)/(x1-x0)*iw, Y=v=>mt+ih-(v-y0)/(y1-y0)*ih;
   const med=a=>{const q=[...a].sort((p,r)=>p-r),n=q.length;return n%2?q[(n-1)/2]:(q[n/2-1]+q[n/2])/2;};
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria)}">`;
-  pickTicks(logTicks(x0,x1),X,o.xfmt).forEach(v=>{s+=`<line class="gridline" x1="${X(v).toFixed(1)}" y1="${mt}" x2="${X(v).toFixed(1)}" y2="${mt+ih}"/><text class="axlab" x="${X(v).toFixed(1)}" y="${mt+ih+18}" text-anchor="middle">${o.xfmt(v)}</text>`;});
+  pickTicks(logTicks(x0,x1),X,o.xfmt).forEach(v=>{s+=`<text class="axlab" x="${X(v).toFixed(1)}" y="${mt+ih+18}" text-anchor="middle">${o.xfmt(v)}</text>`;});
   niceTicks(y0,y1).forEach(v=>{s+=`<line class="gridline" x1="${ml}" y1="${Y(v).toFixed(1)}" x2="${ml+iw}" y2="${Y(v).toFixed(1)}"/><text class="axlab" x="${ml-10}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end">${o.yfmt(v)}</text>`;});
   s+=`<line class="axline" x1="${ml}" y1="${mt+ih}" x2="${ml+iw}" y2="${mt+ih}"/>`;
   if(o.quad){
@@ -2405,7 +2443,17 @@ function scatterSvg(pts,o){
 }
 const modelTip=(m,lines)=>`<b>${esc(m.name)}</b><span class="tl"><span>${esc(m.prov)}</span><span>${m.open?"Open weights":"Proprietary"}</span></span>`
   +lines.map(([k,v])=>`<span class="tl"><span>${k}</span><span>${v}</span></span>`).join("");
-const idFill=m=>m.open?"var(--open)":"var(--accent)";
+// Stable provider families and model shades, independent of selection order. The ink mix adapts to either theme.
+const PROVIDER_HUES={OpenAI:212,Anthropic:25,Google:152,DeepSeek:260,Meta:222,Mistral:345,xAI:190,Alibaba:280,"Moonshot AI":48};
+function modelColor(m){
+  const peers=MODELS.filter(p=>p.prov===m.prov).map(p=>p.name).sort(), i=peers.indexOf(m.name);
+  const hash=[...m.prov].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0), hue=PROVIDER_HUES[m.prov]??hash%360;
+  // Alternate dark/light ranks so adjacent model names do not get almost identical shades.
+  const rank=i%2?peers.length-1-Math.floor(i/2):i/2, mix=peers.length<2?84:40+60*rank/(peers.length-1);
+  const light=hue>=45&&hue<=75?29:hue>75&&hue<180?35:44;
+  return `color-mix(in srgb, light-dark(hsl(${hue} 72% ${light}%), hsl(${hue} 72% 66%)) ${mix.toFixed(2)}%, var(--ink))`;
+}
+const idFill=modelColor;
 
 /* ---------------- quadrant scatter (price) ---------------- */
 function renderQuad(rows){
@@ -2455,10 +2503,11 @@ function hbarSvg(items,o){
   else for(let n=4;n>=1;n--){ ticks=niceTicks(0,max,n).filter(v=>v<=max*1.0001); if(ticks.length<2||X(ticks[1])-X(ticks[0])>=tickGap(ticks,tf)) break; }
   let s=`<svg${o.interactive?` width="${W}"`:""} viewBox="0 0 ${W} ${H}" role="${o.interactive?"group":"img"}" aria-label="${esc(o.aria)}">`;
   if(items.length>8) items.forEach((it,i)=>{ if(i%2) s+=`<rect class="zebra" x="4" y="${mt+i*rowH-2.5}" width="${W-8}" height="${rowH}" rx="3"/>`; });
-  ticks.forEach(v=>{s+=`<line class="gridline" x1="${X(v).toFixed(1)}" y1="${mt-6}" x2="${X(v).toFixed(1)}" y2="${H-4}"/><text class="axlab" x="${X(v).toFixed(1)}" y="${mt-11}" text-anchor="middle">${tf(v)}</text>`;});
+  ticks.forEach(v=>{s+=`<text class="axlab" x="${X(v).toFixed(1)}" y="${mt-11}" text-anchor="middle">${tf(v)}</text>`;});
   if(!o.dot) s+=`<line class="axline" x1="${ml}" y1="${mt-6}" x2="${ml}" y2="${H-4}"/>`;
   items.forEach((it,i)=>{
     const y=mt+i*rowH, cy=y+(rowH-5)/2;
+    s+=`<line class="gridline" x1="${ml}" y1="${y+rowH-3}" x2="${W-4}" y2="${y+rowH-3}"/>`;
     const group=it.grp!=null;
     if(group) s+=`<g class="grprow" data-grp="${it.grp}" data-tip="${esc(it.tip)}" role="button" tabindex="0" aria-expanded="${it.expanded}" aria-label="${esc(it.groupLabel)}">`;
     s+=`<text class="barlab${it.sub?" sub":""}"${group?' style="font-weight:600"':""} x="${ml-10}" y="${y+12}" text-anchor="end">${esc(fitName(it.name.trim(),ml-14-(it.sub?10:0)))}<title>${esc(it.name.trim())}</title></text>`;
@@ -2541,10 +2590,11 @@ function renderEffort(rows){
   const all=ms.flatMap(m=>effRows(m).map(r=>r.aaii)), lo=Math.floor((Math.min(...all)-2)/5)*5, hi=Math.ceil((Math.max(...all)+2)/5)*5;
   const X=v=>ml+(v-lo)/(hi-lo)*iw;
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Intelligence Index at each effort level">`;
-  niceTicks(lo,hi,nar?4:8).forEach(v=>{s+=`<line class="gridline" x1="${X(v)}" y1="${mt-6}" x2="${X(v)}" y2="${H-26}"/><text class="axlab" x="${X(v)}" y="${mt-12}" text-anchor="middle">${v}</text>`;});
+  niceTicks(lo,hi,nar?4:8).forEach(v=>{s+=`<text class="axlab" x="${X(v)}" y="${mt-12}" text-anchor="middle">${v}</text>`;});
   s+=`<text class="axtitle" x="${ml+iw/2}" y="${H-6}" text-anchor="middle">AA Intelligence Index</text>`;
   ms.forEach((m,i)=>{
     const rs=effRows(m), y=mt+i*rowH+rowH/2, vs=rs.map(r=>r.aaii);
+    s+=`<line class="gridline" x1="${ml}" y1="${y+rowH/2-2}" x2="${W-4}" y2="${y+rowH/2-2}"/>`;
     s+=`<text class="barlab" x="${ml-12}" y="${y+4}" text-anchor="end">${esc(fitName(m.name,ml-16))}<title>${esc(m.name)}</title></text>`
       +`<line class="dumbline" x1="${X(Math.min(...vs))}" y1="${y}" x2="${X(Math.max(...vs))}" y2="${y}"/>`;
     const sorted=[...rs].sort((a,b)=>EFF_ORDER.indexOf(a.e)-EFF_ORDER.indexOf(b.e)), scores=sorted.map(r=>r.aaii);
@@ -2570,12 +2620,9 @@ state.cmp={linear:false,pareto:false,labels:true,hideEff:new Set()};   // read b
 function effSetPicks(names){
   const ok=new Set(effCands().map(m=>m.name));
   state.effSel=new Set(names.filter(n=>ok.has(n)));
-  [...state.effCol.keys()].forEach(n=>state.effSel.has(n)||state.effCol.delete(n));
-  // a colour stays with its model while it is picked; the ninth model onwards is grey until a colour frees up
-  state.effSel.forEach(n=>{ if(state.effCol.has(n)) return; const used=new Set(state.effCol.values());
-    for(let i=0;i<SERIES;i++) if(!used.has(i)){state.effCol.set(n,i);break;} });
+  state.effCol=new Map([...state.effSel].map(n=>[n,MODELS.findIndex(m=>m.name===n)]));
 }
-const effColor=n=>state.effCol.has(n)?`var(--s${state.effCol.get(n)+1})`:"var(--ink-3)";
+const effColor=n=>modelColor(MODELS.find(m=>m.name===n));
 // picks come from the URL first, then this visitor's saved picks, then the data-driven default
 function effInit(names){ let saved=null; if(!names) try{saved=JSON.parse(localStorage.getItem(EFF_KEY));}catch(e){} effSetPicks(names||(Array.isArray(saved)?saved:effPreset("default"))); }
 /* A control that changes the charts' height must not move the page under the pointer or change which chart is in view:
@@ -2594,12 +2641,15 @@ const effGroup=k=>effCands().filter(m=>k==="mine"?minePlans(m.name).length:k==="
 function effBulk(k){ const g=effGroup(k), gs=new Set(g);
   effChange(g.every(n=>state.effSel.has(n))?[...state.effSel].filter(n=>!gs.has(n)):[...state.effSel,...g.filter(n=>!state.effSel.has(n))]); }
 function cmpSet(k,v){ const c=state.cmp; if(k==="hide") c.hideEff.has(v)?c.hideEff.delete(v):c.hideEff.add(v); else c[k]=v; keepView(renderEffLines); syncURL(); }
-// restores everything the comparison controls set, and nothing else: not the theme, not the Board filters
-function cmpReset(){
-  state.cmp={linear:false,pareto:false,labels:true,hideEff:new Set()};
+// The model selection and its search are independent from the chart's display settings.
+function cmpResetModels(){
   $("#effq").value=""; $("#efflist").hidden=true; effHover(null);
   effSetPicks(effPreset("default")); try{localStorage.removeItem(EFF_KEY);}catch(e){}
   keepView(()=>{renderEffLines(); renderSpeedQ(filtered());}); syncURL();
+}
+function cmpResetView(){
+  state.cmp={linear:false,pareto:false,labels:true,hideEff:new Set()};
+  keepView(renderEffLines); syncURL();
 }
 // rebuilding a row of buttons must not drop keyboard focus: put it back on the button with the same key
 function refill(host,html){ const a=document.activeElement, k=a&&host.contains(a)?a.dataset.k:null; host.innerHTML=html;
@@ -2616,7 +2666,7 @@ function renderEffPicker(){
   const c=state.cmp, picks=[...state.effSel], pm=picks.map(n=>MODELS.find(m=>m.name===n));
   refill($("#effpicked"),picks.map(n=>`<button type="button" class="pchip" data-m="${esc(n)}" data-k="${esc(n)}" title="Remove ${esc(n)}"><i style="background:${effColor(n)}"></i>${esc(n)}<span class="x" aria-hidden="true">×</span></button>`).join(""));
   $$("#effpicked .pchip").forEach(b=>{b.onclick=()=>{effHover(null); effToggle(b.dataset.m);}; b.onmouseenter=()=>effHover(b.dataset.m); b.onmouseleave=()=>effHover(null);});
-  const n=picks.length; $("#effnote").textContent=n+" of "+effCands().length+" models picked"+(n>SERIES?" · the first "+SERIES+" get a colour":"");
+  const n=picks.length; $("#effnote").textContent=n+" of "+effCands().length+" models picked";
   $$(".cmpn").forEach(e=>e.textContent=n);
   // one chip per group: pressed when every member is picked, mixed when some are
   refill($("#cmpgroups"),EFF_GROUPS.map(([k,l])=>{const g=effGroup(k), h=g.filter(x=>state.effSel.has(x)).length; return g.length?
@@ -2630,6 +2680,7 @@ function renderEffPicker(){
   $$("#cmpeff .chip").forEach(b=>b.onclick=()=>cmpSet("hide",b.dataset.e));
   $$(".seg [data-scale]").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.scale==="linear")===c.linear));
   $('[data-cmp="pareto"]').setAttribute("aria-pressed",c.pareto); $('[data-cmp="labels"]').setAttribute("aria-pressed",c.labels);
+  if(!cmpSheet.mq.matches) $("#efflist").hidden=false;
   if(!$("#efflist").hidden||cmpSheet.open) renderEffList();
 }
 /* Data context: which picked models a chart cannot draw (no value for its x measure at the effort levels shown), and the data's date. */
@@ -2664,13 +2715,14 @@ const cmpSheet={open:false,from:null,y:0,mq:matchMedia("(max-width:700px)"),
       if(had) renderEffList(); else cmpSheet.hide(); }
     if(e.key==="Enter"){const b=$("#efflist button"); if(b&&q.value.trim()){effToggle(b.dataset.m); q.value=""; renderEffList();}} };
   add.onkeydown=e=>{ if(e.key==="Escape"&&!cmpSheet.open){ e.preventDefault(); e.stopPropagation(); q.value=""; list.hidden=true; focusSearch(); } };
-  add.addEventListener("focusout",e=>{ if(!cmpSheet.open&&!add.contains(e.relatedTarget)) list.hidden=true; });
-  document.addEventListener("mousedown",e=>{ if(!cmpSheet.open&&!add.contains(e.target)) list.hidden=true; });
+  add.addEventListener("focusout",e=>{ if(cmpSheet.mq.matches&&!cmpSheet.open&&!add.contains(e.relatedTarget)) list.hidden=true; });
+  document.addEventListener("mousedown",e=>{ if(cmpSheet.mq.matches&&!cmpSheet.open&&!add.contains(e.target)) list.hidden=true; });
   document.addEventListener("keydown",e=>{
     if(e.key==="/"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!typing(e)&&$("#p-quad").classList.contains("on")){
       e.preventDefault();
+      if(!["effcost","efflat"].includes(state.sec)){ secGo("effcost"); syncURL(); }
       if(cmpSheet.mq.matches){
-        const buttons=$$(".cmpopen"), visible=buttons.find(b=>{const r=b.getBoundingClientRect(); return r.bottom>secOff()&&r.top<innerHeight;});
+        const buttons=$$(".cmpopen").filter(b=>b.getClientRects().length), visible=buttons.find(b=>{const r=b.getBoundingClientRect(); return r.bottom>secOff()&&r.top<innerHeight;});
         const card=secCards().filter(c=>c.getBoundingClientRect().top<=secOff()+4).at(-1);
         cmpSheet.show(visible||card?.querySelector(".cmpopen")||$(`#ch-${state.sec} .cmpopen`)||buttons[0]);
       } else q.scrollIntoView({block:"center"});
@@ -2680,14 +2732,10 @@ const cmpSheet={open:false,from:null,y:0,mq:matchMedia("(max-width:700px)"),
       if(!sheet.contains(document.activeElement)||(e.shiftKey?document.activeElement===a:document.activeElement===z)){ e.preventDefault(); (e.shiftKey?z:a).focus(); } }
   });
   $$(".cmpopen").forEach(b=>b.onclick=()=>cmpSheet.show(b));
-  // desktop: one set of controls serves both effort charts; it moves into whichever chart the reader is using
-  $$(".cmpmove").forEach(b=>b.onclick=()=>{ const card=b.closest(".card"), bar=$(".cmpbar",card);
-    bar.before($("#effpicked")); bar.append($("#effnote")); bar.after(sheet); list.hidden=true;
-    $$(".cmpmove").forEach(x=>x.hidden=x.closest(".card")===card);
-    state.sec=card.id.slice(3); secGo(state.sec); syncURL(); focusSearch(); });
   $("#cmpdone").onclick=()=>cmpSheet.hide();
   cmpSheet.mq.addEventListener("change",()=>cmpSheet.hide());
-  $$('[data-cmp="reset"]').forEach(b=>b.onclick=cmpReset);
+  $$('[data-cmp="reset-models"]').forEach(b=>b.onclick=cmpResetModels);
+  $$('[data-cmp="reset-view"]').forEach(b=>b.onclick=cmpResetView);
   $('[data-cmp="clear"]').onclick=()=>effChange([]);
   $('[data-cmp="pareto"]').onclick=()=>cmpSet("pareto",!state.cmp.pareto);
   $('[data-cmp="labels"]').onclick=()=>cmpSet("labels",!state.cmp.labels);
@@ -2731,7 +2779,7 @@ function effLines(hostSel,keySel,pick,xk,o){
   if(!series.length){
     host.innerHTML=`<p class="empty">${!pick.length?"Add at least one model above.":meas.length?"Every effort level measured for the picked models is hidden.":"None of the picked models has this measured."}</p>`;
     if(U.pin&&U.pin.host===hostSel) U.pin=null; effApply(); return; }
-  const lab=cmp.labels, W=fitW(host,980),nar=W<600,H=nar?Math.round(W*1.15):560,ml=nar?46:62,mr=nar?14:lab?196:24,mt=22,mb=58,iw=W-ml-mr,ih=H-mt-mb, lx=Math.log10;
+  const lab=cmp.labels, W=fitW(host,980),nar=W<600,H=nar?Math.round(W*1.15):Math.max(340,Math.min(560,(innerHeight-secOff()-(host.getBoundingClientRect().top-$("#p-quad").getBoundingClientRect().top)-32)*W/(host.clientWidth||W))),ml=nar?46:62,mr=nar?14:lab?196:24,mt=22,mb=58,iw=W-ml-mr,ih=H-mt-mb, lx=Math.log10;
   const P=series.flatMap(q=>q.rs.map(r=>({m:q.m,col:q.col,r,rad:EFF_R[r.e]}))), xs=P.map(p=>p.r[xk]);
   const x0=cmp.linear?0:lx(Math.min(...xs))-0.12, x1=cmp.linear?Math.max(...xs)*1.05:lx(Math.max(...xs))+0.12;
   const ys=P.map(p=>p.r.aaii), yp=(Math.max(...ys)-Math.min(...ys))*0.08||1, y0=Math.min(...ys)-yp, y1=Math.max(...ys)+yp;
@@ -2743,7 +2791,7 @@ function effLines(hostSel,keySel,pick,xk,o){
   let ticks=cmp.linear?niceTicks(x0,x1,nar?4:7):pickTicks(logTicks(x0,x1),X,o.fmt);
   if(cmp.linear){ const gap=tickGap(ticks,xf); let last=-1e9; ticks=ticks.filter(v=>X(v)-last>=gap&&(last=X(v),true)); }
   let s=`<svg class="effsvg${cmp.pareto?" par":""}" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(o.aria)}, ${scale} scale. Arrow keys move between points; Enter or Space keeps a point's details open.">`;
-  ticks.forEach(v=>{s+=`<line class="gridline" x1="${f1(X(v))}" y1="${mt}" x2="${f1(X(v))}" y2="${mt+ih}"/><text class="axlab" x="${f1(X(v))}" y="${mt+ih+18}" text-anchor="middle">${xf(v)}</text>`;});
+  ticks.forEach(v=>{s+=`<text class="axlab" x="${f1(X(v))}" y="${mt+ih+18}" text-anchor="middle">${xf(v)}</text>`;});
   niceTicks(y0,y1).forEach(v=>{s+=`<line class="gridline" x1="${ml}" y1="${f1(Y(v))}" x2="${ml+iw}" y2="${f1(Y(v))}"/><text class="axlab" x="${ml-10}" y="${f1(Y(v)+3.5)}" text-anchor="end">${Math.round(v)}</text>`;});
   s+=`<line class="axline" x1="${ml}" y1="${mt+ih}" x2="${ml+iw}" y2="${mt+ih}"/><text class="axtitle" x="${ml+iw/2}" y="${H-12}" text-anchor="middle"${nar?' style="font-size:9.5px"':""}>${esc(nar?base.replace("Intelligence Index ","")+` (${scale})`:base+` — ${scale} scale`)}</text><text class="axtitle" transform="translate(15,${mt+ih/2}) rotate(-90)" text-anchor="middle">AA Intelligence Index</text>`
     +`<g class="effcross"></g>`;
@@ -2902,7 +2950,7 @@ function renderEffLevel(rows){
   const lvls=EFF_ORDER.filter(e=>at(e).length).reverse();
   if(!lvls.includes(state.effLv)) state.effLv=lvls[0]||"high";
   refill($("#efflvsel"),lvls.map(e=>`<button type="button" class="chip" data-k="${e}" data-lv="${e}" aria-pressed="${e===state.effLv}">${EFF_NAME[e]} <span class="eff">${at(e).length}</span></button>`).join(""));
-  $$("#efflvsel .chip").forEach(b=>b.onclick=()=>{state.effLv=b.dataset.lv; renderEffLevel(filtered());});
+  $$("#efflvsel .chip").forEach(b=>b.onclick=()=>{state.effLv=b.dataset.lv; renderCharts(filtered());});
   const d=at(state.effLv).sort((a,b)=>b.r.aaii-a.r.aaii||(a.r.cost??1e9)-(b.r.cost??1e9));
   $("#c-efflevel").innerHTML=d.length?hbarSvg(d.map(({m,r})=>({name:m.name,v:r.aaii,fill:idFill(m),
       label:r.aaii+(r.cost!=null?"  "+money(r.cost)+"/task":""),
@@ -2912,7 +2960,7 @@ function renderEffLevel(rows){
   wire($("#c-efflevel"));
 }
 
-function renderCharts(rows){ renderBarsets(rows); renderEffort(rows); renderEffLines(); renderEffLevel(rows); renderQuad(rows); renderSpeedQ(rows); renderPPP(rows); }
+function renderCharts(rows){ chartLayout(rows); renderBarsets(rows); renderEffort(rows); renderEffLines(); renderEffLevel(rows); renderQuad(rows); renderSpeedQ(rows); renderPPP(rows); }
 
 /* ---------------- price per point ---------------- */
 function renderPPP(rows){
@@ -3463,39 +3511,123 @@ $$(".tab").forEach(t=>t.onclick=()=>{ cmpSheet.hide(); sbSheet.hide(); setTab(t.
   const y=$("#p-"+t.dataset.p).getBoundingClientRect().top+scrollY-secOff()+12; if(scrollY>y) scrollTo({top:Math.max(0,y)});
   secTrack(true); syncURL(); });
 
+/* ---------------- chart-first workspace ---------------- */
+function chartInit(){
+  const panel=$("#p-quad"), work=document.createElement("div"); work.className="chartwork";
+  work.innerHTML='<div class="chartstage" id="chartstage"></div><aside class="chartaside" aria-label="Chart models"><div class="asidehead"><h3 id="modelheading">Models in view</h3><p id="modelhelp"></p></div><ul class="viewmodels" id="viewmodels"></ul></aside>';
+  $("#jump").after(work);
+  $$(".card[id^='ch-']",panel).forEach(c=>{ $("#chartstage").append(c);
+    const description=$(".cardhead .sub",c); if(description){ const d=document.createElement("details"); d.className="chartabout"; d.innerHTML='<summary>How to read this chart</summary>'; d.append(description); c.append(d); }
+  });
+  $$(".grid2",panel).forEach(g=>g.remove());
+  const aside=$(".chartaside"); aside.append($("#effnote"),$("#effpicked"),$("#cmp"));
+  $("#modelhelp").before($(".cmpreset"));
+  $$(".cmpmove").forEach(b=>b.remove());
+  $$(".legend",panel).forEach(l=>{ const frontier=!!$(".lk",l); l.innerHTML='<span>Provider colours · model shades</span>'+(frontier?'<span><i class="lk"></i>Pareto frontier</span>':''); });
+  const nav=$("#jump"); nav.setAttribute("role","tablist"); nav.setAttribute("aria-label","Choose a chart");
+  $$("a",nav).forEach(a=>{ const id=a.hash.slice(1), c=document.getElementById(id);
+    a.id="chart-tab-"+id.slice(3); a.setAttribute("role","tab"); a.setAttribute("aria-controls",id);
+    c.setAttribute("role","tabpanel"); c.setAttribute("aria-labelledby",a.id); c.tabIndex=0;
+  });
+  nav.onkeydown=e=>{ const tabs=$$("a",nav).filter(a=>a.getClientRects().length), i=tabs.indexOf(document.activeElement); if(i<0) return;
+    if(e.key===" "||e.key==="Enter"){ e.preventDefault(); tabs[i].click(); return; }
+    const k={ArrowRight:(i+1)%tabs.length,ArrowLeft:(i-1+tabs.length)%tabs.length,Home:0,End:tabs.length-1}[e.key];
+    if(k==null) return; e.preventDefault(); tabs[k].click(); tabs[k].focus({preventScroll:true}); tabs[k].scrollIntoView({block:"nearest",inline:"nearest"}); };
+  const status=document.createElement("p"); status.id="exportstatus"; status.className="exportstatus"; status.setAttribute("role","status"); status.hidden=true;
+  $(".charttools").after(status);
+  $("#download-chart").onclick=async()=>{ const b=$("#download-chart"); b.disabled=true; status.hidden=false; status.textContent="Preparing PNG…";
+    try{ const {blob,id}=await chartPNG(), u=URL.createObjectURL(blob), a=document.createElement("a");
+      a.href=u; a.download=`frontier-board-${id}-${getComputedStyle(document.documentElement).colorScheme.trim()==="dark"?"dark":"light"}.png`;
+      document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); status.textContent="PNG downloaded.";
+    }catch(e){ status.textContent="PNG could not be downloaded. Please try again."; console.error("Chart export:",e); }
+    finally{b.disabled=false;} };
+}
+function chartLayout(rows){
+  let id=state.sec||"index", c=document.getElementById("ch-"+id);
+  if(!c||(c.dataset.lens&&c.dataset.lens!==state.lens)){ id="index"; state.sec=null; }
+  $$("#chartstage > .card").forEach(c=>c.hidden=c.id!=="ch-"+id);
+  $$("#jump a").forEach(a=>{const on=a.hash==="#ch-"+id; a.setAttribute("aria-selected",on); a.tabIndex=on?0:-1;});
+  const effort=["effcost","efflat"].includes(id);
+  ["#cmp","#effpicked","#effnote",".cmpreset"].forEach(s=>$(s).hidden=!effort);
+  $("#viewmodels").hidden=effort;
+  $("#modelheading").textContent=effort?"Compare models":"Models in view";
+  $("#modelhelp").textContent=effort?"Pick models here. These two effort charts share your selection; page filters do not apply.":"The filters above control this chart. Colour identifies the provider; each model has its own shade.";
+  const keys={index:"aaii",effort:"aaii",efflevel:"aaii",price:$("#xaxis").value,speedq:"speed",speed:"speed",ttft:"ttft",blend:"price",ctx:"ctx",ppp:"price"};
+  let models=rows.filter(m=>id==="effort"?(EFFORT[m.name]||[]).length>1:id==="efflevel"?effRows(m).some(r=>r.e===state.effLv):id==="price"?val(m,$("#xaxis").value)>0&&val(m,$("#yaxis").value)!=null:id==="speedq"?val(m,"speed")>0&&val(m,"aaii")!=null:id==="ppp"?val(m,"price")!=null&&val(m,"aaii")!=null:val(m,keys[id])!=null&&(id==="index"||val(m,keys[id])>0));
+  if(id==="ppp") models.sort((a,b)=>val(a,"price")/val(a,"aaii")-val(b,"price")/val(b,"aaii")||a.name.localeCompare(b.name)).splice(22);
+  models.sort((a,b)=>a.prov.localeCompare(b.prov)||a.name.localeCompare(b.name));
+  $("#viewmodels").innerHTML=models.map(m=>`<li><i style="background:${modelColor(m)}"></i><span>${esc(m.name)}<small>${esc(m.prov)} · ${m.open?"Open weights":"Proprietary"}</small></span></li>`).join("")||'<li>No models match the filters.</li>';
+  $("#exportstatus").hidden=true;
+}
+// Native SVG + canvas export: resolve every computed paint/font before serializing, then draw the HTML legends as text.
+// No foreignObject, external assets or remote libraries: the result is an untainted, opaque PNG in either theme.
+async function chartPNG(){
+  await document.fonts.ready;
+  const card=secCards()[0]; if(!card) throw new Error("No active chart");
+  const source=$("svg",card), id=card.id.slice(3), root=getComputedStyle(document.documentElement), ink=root.getPropertyValue("--ink").trim(), bg=root.getPropertyValue("--surface").trim();
+  const canvas=document.createElement("canvas"), ctx=canvas.getContext("2d"), pad=24, W=Math.max(640,(source?.viewBox.baseVal.width||640)+pad*2), max=W-pad*2;
+  const lines=[]; let y=pad;
+  const add=(text,{size=13,bold=false,color=ink,swatch=null}={})=>{
+    text=text.replace(/\s+/g," ").trim(); if(!text) return;
+    const font=`${bold?600:400} ${size}px sans-serif`; ctx.font=font;
+    const words=text.split(" "); let line="", first=true;
+    const push=()=>{lines.push({text:line,x:pad+(first&&swatch?22:0),y:y+size,font,color,swatch:first?swatch:null}); y+=size*1.5; first=false;};
+    for(const word of words){ const next=line?line+" "+word:word; if(line&&ctx.measureText(next).width>max-(first&&swatch?22:0)){push();line=word;}else line=next; }
+    if(line) push(); y+=5;
+  };
+  add($("h2",card).textContent,{size:21,bold:true});
+  add($(".chartabout .sub",card)?.textContent||"",{size:12});
+  const swatch=e=>{const dot=$("i",e); if(!dot) return null; const s=getComputedStyle(dot); return {color:s.backgroundColor,stroke:s.borderTopColor,border:parseFloat(s.borderTopWidth)||0,size:Math.min(16,parseFloat(s.width)||9),circle:parseFloat(s.borderTopLeftRadius)>0,line:dot.classList.contains("lk")};};
+  $$(".legend > span,.effkey > span",card).forEach(e=>add(e.textContent,{size:12,swatch:swatch(e)}));
+  $$(".cmpctx",card).forEach(e=>{if(e.getClientRects().length) add(e.textContent,{size:11});});
+  $$(".axisgroups select,#efflvsel [aria-pressed='true']",card).forEach(e=>add(e.tagName==="SELECT"?e.selectedOptions[0].textContent:e.textContent,{size:12,bold:true}));
+  let image=null, imageY=y, imageH=0;
+  if(source){
+    const clone=source.cloneNode(true), nodes=[source,...source.querySelectorAll("*")], copies=[clone,...clone.querySelectorAll("*")];
+    const props=["fill","fill-opacity","stroke","stroke-width","stroke-opacity","stroke-dasharray","stroke-linecap","stroke-linejoin","opacity","font-size","font-weight","font-style","text-anchor","letter-spacing","paint-order","display","visibility"];
+    nodes.forEach((n,i)=>{const s=getComputedStyle(n); copies[i].removeAttribute("style"); props.forEach(p=>copies[i].style.setProperty(p,s.getPropertyValue(p))); copies[i].style.fontFamily="sans-serif";});
+    clone.querySelectorAll(".effhit,.effcross,title").forEach(n=>n.remove());
+    clone.setAttribute("xmlns","http://www.w3.org/2000/svg"); clone.setAttribute("width",source.viewBox.baseVal.width); clone.setAttribute("height",source.viewBox.baseVal.height);
+    const u=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:"image/svg+xml;charset=utf-8"}));
+    try{image=new Image(); image.src=u; await image.decode();}finally{URL.revokeObjectURL(u);}
+    imageH=source.viewBox.baseVal.height/source.viewBox.baseVal.width*max; y+=imageH+14;
+  }else add($(".empty",card)?.textContent||"No measured data under these filters.");
+  $$(".effnums li,.effmore > span,.effmore button,.efffrontlist,.frontlist",card).forEach(e=>add(e.textContent,{size:12,swatch:swatch(e)}));
+  add(`Frontier Board · Snapshot ${ASOF} · ${state.lens==="api"?"API prices":"Monthly plans"}`,{size:11});
+  const H=Math.ceil(y+pad); canvas.width=Math.ceil(W*2); canvas.height=H*2; ctx.scale(2,2); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  if(image) ctx.drawImage(image,pad,imageY,max,imageH);
+  lines.forEach(l=>{ctx.font=l.font; ctx.fillStyle=l.color; ctx.fillText(l.text,l.x,l.y); const s=l.swatch;
+    if(s){ctx.fillStyle=s.color; ctx.strokeStyle=s.stroke; ctx.lineWidth=s.border||1;
+      if(s.line){ctx.beginPath();ctx.moveTo(pad,l.y-4);ctx.lineTo(pad+16,l.y-4);ctx.stroke();}
+      else if(s.circle){ctx.beginPath();ctx.arc(pad+8,l.y-4,s.size/2,0,Math.PI*2);ctx.fill();if(s.border)ctx.stroke();}
+      else{ctx.fillRect(pad,l.y-9,s.size,s.size);if(s.border)ctx.strokeRect(pad,l.y-9,s.size,s.size);}
+    }});
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG encoding failed")),"image/png"));
+  return {blob,id,width:canvas.width,height:canvas.height};
+}
+
 /* ---------------- shareable URL ---------------- */
-/* The query string carries the tab, the chart section in view and the comparison (picked models, effort levels left out,
+/* The query string carries the tab, the active chart and the comparison (picked models, effort levels left out,
    scale, Pareto line, labels); anything at its default is left out. Search text, hover, pinned details and the theme are not in it.
-   On load: state is applied, the page renders, and only then does it scroll to the named section and start tracking.
-   state.sec is the section the URL names (null = the first). It changes only when the visitor scrolls or follows a jump link,
-   never because a control or a late font changed the page height. */
+   On load: state is applied before the selected panel renders. state.sec names that chart (null = Intelligence).
+   Only explicit chart navigation changes it, never scrolling, controls or a late font changing the page height. */
 const TABQ={board:"board",subs:"subscriptions",quad:"charts",bench:"benchmarks",src:"sources"};
 const slug=n=>n.toLowerCase().replace(/[^a-z0-9.]+/g,"-").replace(/^-+|-+$/g,"");
 const secCards=()=>$$("#p-quad .card[id^='ch-']").filter(c=>c.getClientRects().length);
 const secOff=()=>(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topH"))||$(".top").offsetHeight)+$(".rail").offsetHeight+12;       // just below the two sticky bars
 const secOK=id=>{const c=id&&document.getElementById("ch-"+id); return !!(c&&c.classList.contains("card")&&c.closest("#p-quad"));};
 state.sec=null;
-// secInput is when the visitor last touched the page; it starts at -Infinity, not 0, which read as input at page start and
-// let any layout shift in the first 1.5 s rename the section a link landed on
-let secY=0, secPin=false, secInput=-Infinity, secSettled=false;
+let secY=0, secPin=false;
 function secGo(id){
-  const c=document.getElementById("ch-"+id); if(!c||!c.getClientRects().length) return;
-  scrollTo(0,Math.max(0,scrollY+c.getBoundingClientRect().top-secOff())); secY=scrollY; secPin=true;
+  const c=document.getElementById("ch-"+id); if(!secOK(id)||(c.dataset.lens&&c.dataset.lens!==state.lens)) return;
+  state.sec=id==="index"?null:id;
+  if(c.hidden){ hideTip(); effClose(); renderCharts(filtered()); }
+  const panel=$("#p-quad"); scrollTo(0,Math.max(0,scrollY+panel.getBoundingClientRect().top-secOff())); secY=scrollY; secPin=true;
 }
 function secTrack(force){
-  if(curTab()!=="quad"||cmpSheet.open) return;
-  if(!force){
-    if(Math.abs(scrollY-secY)<2) return;
-    // until fonts and the load event have settled the layout, only a scroll the visitor made may move a section that was landed on
-    if(secPin&&!secSettled&&performance.now()-secInput>1500) return;
-  }
-  secY=scrollY; secPin=false;
-  const off=secOff()+4, cs=secCards(), atEnd=scrollY>0&&scrollY+innerHeight>=document.documentElement.scrollHeight-4;
-  let top=null, row=[];
-  cs.forEach(c=>{ const t=c.getBoundingClientRect().top; if(t>off) return; if(top==null||t>top+2){top=t;row=[c];} else if(Math.abs(t-top)<=2) row.push(c); });
-  // cards that share a row share a position: keep the one already named if it is in that row
-  const hit=atEnd?cs.at(-1):row.find(c=>c.id==="ch-"+state.sec)||row[0], id=hit&&hit!==cs[0]?hit.id.slice(3):null;
-  if(id!==state.sec){ state.sec=id; syncURL(); }
+  // Scrolling never changes the selected chart. Explicit tabs and old shared links do.
+  if(Math.abs(scrollY-secY)>=2) secPin=false;
+  secY=scrollY;
 }
 function syncURL(){
   const q=[], c=state.cmp, t=curTab();
@@ -3574,21 +3706,19 @@ function urlLand(){
     for(const ev of inputs) addEventListener(ev,stop,{capture:true,passive:true});
   }
   // late fonts change text heights above the section: land again each time, unless the visitor has scrolled away meanwhile
-  let left=2; const done=()=>{ land(); if(!--left) secSettled=true; };
-  document.fonts&&document.fonts.ready?document.fonts.ready.then(done,done):done();
-  document.readyState==="complete"?done():addEventListener("load",done);
-  ["wheel","touchstart","touchmove","keydown","pointerdown"].forEach(ev=>addEventListener(ev,()=>{secInput=performance.now();},{passive:true,capture:true}));
+  document.fonts&&document.fonts.ready&&document.fonts.ready.then(land,land);
+  if(document.readyState!=="complete") addEventListener("load",land);
   let raf=0; addEventListener("scroll",()=>{ if(!raf) raf=requestAnimationFrame(()=>{raf=0; secTrack();}); },{passive:true});
   $$("#jump a").forEach(a=>a.onclick=e=>{ const id=a.getAttribute("href").slice(4); if(!secOK(id)) return;
-    e.preventDefault(); secGo(id); state.sec=secCards()[0].id==="ch-"+id?null:id; syncURL(); });
+    e.preventDefault(); secGo(id); syncURL(); });
   addEventListener("hashchange",()=>{ const id=location.hash.slice(4); if(!/^#ch-/.test(location.hash)||!secOK(id)) return;
     const entering=curTab()!=="quad";
     if(entering) setTab("quad");
     if($("#ch-"+id).dataset.lens==="api"&&state.lens!=="api") setLens("api");
     else if(entering) render();
-    secGo(id); state.sec=secCards()[0].id==="ch-"+id?null:id; syncURL(); });
+    secGo(id); syncURL(); });
 }
-$("#xaxis").onchange=$("#yaxis").onchange=()=>renderQuad(filtered());
+$("#xaxis").onchange=$("#yaxis").onchange=()=>renderCharts(filtered());
 let lastW=innerWidth, widthTimer;
 addEventListener("resize",()=>{ if(innerWidth===lastW) return; lastW=innerWidth; clearTimeout(widthTimer); widthTimer=setTimeout(()=>{
   if(["quad","subs","bench"].includes(curTab())){ const pin=secPin&&state.sec; render(); pin?secGo(state.sec):(secY=scrollY); } },150); });
@@ -3710,6 +3840,7 @@ $("#asof").textContent=ASOF;
 $("#asofnote").textContent=ASOF_NOTE;
 $("#nmodels").textContent=MODELS.length;
 $("#nbench").textContent=Object.keys(BENCH).filter(k=>!isArch(k)).length+" active (+"+Object.keys(BENCH).filter(isArch).length+" archived)";
+chartInit();
 renderSources();
 renderChanges();
 urlApply();
