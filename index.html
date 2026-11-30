@@ -3550,6 +3550,15 @@ function urlLand(){
   const land=()=>{ if(secPin&&state.sec&&curTab()==="quad"&&!cmpSheet.open) secGo(state.sec); };
   if(state.sec){ secPin=true; land(); requestAnimationFrame(()=>requestAnimationFrame(land)); } else secY=scrollY;
   syncURL();
+  // Below-fold chart geometry can settle after fonts.ready (e.g. when an earlier card wraps).
+  // Keep the shared chart aligned until the visitor interacts; never pull them back afterwards.
+  if(state.sec && window.ResizeObserver){
+    const align=new ResizeObserver(()=>{ if(secInput===-Infinity) land(); });
+    [...secCards(),$(".top"),$(".rail")].forEach(el=>align.observe(el));
+    const stop=()=>{align.disconnect(); for(const ev of inputs) removeEventListener(ev,stop,true);};
+    const inputs=["wheel","touchstart","pointerdown","keydown"];
+    for(const ev of inputs) addEventListener(ev,stop,{capture:true,passive:true});
+  }
   // late fonts change text heights above the section: land again each time, unless the visitor has scrolled away meanwhile
   let left=2; const done=()=>{ land(); if(!--left) secSettled=true; };
   document.fonts&&document.fonts.ready?document.fonts.ready.then(done,done):done();
