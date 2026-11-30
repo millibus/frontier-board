@@ -703,7 +703,7 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
   <section class="panel" id="p-subs" role="tabpanel" aria-labelledby="t-subs">
     <div class="card" id="sb-ask">
       <div class="cardhead"><div><h2 class="sb-h">What can you spend a month?</h2>
-        <p class="sub">The smartest model each product gives you inside that budget, ranked by Artificial Analysis Index at the effort levels the plan offers. US list prices on monthly billing, before tax, read from vendor pages on <span id="sbasof"></span>.</p></div></div>
+        <p class="sub">The smartest model each product gives you inside that budget, ranked by Artificial Analysis Index at the effort levels the plan offers. US list prices on monthly billing, before tax. Most recent vendor check: <span id="sbasof"></span>. See each plan for its source date.</p></div></div>
       <div class="sb-ctl">
         <div class="sb-seg" id="sbbudget" role="group" aria-label="Monthly budget"></div>
         <button type="button" class="chip" id="sbflat" aria-pressed="true" title="Token-metered plans buy a dollar allowance spent at per-token prices rather than a rate limit">Flat-rate only</button>
@@ -962,7 +962,7 @@ const BENCH = {
   price:{l:"Blended price",s:"$/1M",g:"headline",f:"usd2",hi:0,col:1,src:"Artificial Analysis",url:"https://artificialanalysis.ai/models",asof:"24 Nov 2026 · Inkling 2 Mini added; other blends re-read",d:"Dollars per million tokens, blended 7:2:1 across cache-hit, input and output. That weighting is why some blended rates sit below the model's own input rate."},
   costTask:{l:"Cost per index task",s:"$/task",g:"headline",f:"usd2",hi:0,src:"Artificial Analysis",url:"https://artificialanalysis.ai/leaderboards/models",asof:"24 Nov 2026 · Inkling 2 Mini added; other rows re-read",d:"What one task of the v5.0.1 Intelligence Index costs, at the same effort level as the Index score. Reasoning-heavy models can be cheap per token and expensive per task."},
   speed:{l:"End-to-end output speed",s:"tok/s",g:"speed",f:"n0",hi:1,src:"Artificial Analysis",url:"https://artificialanalysis.ai/models",asof:"24 Nov 2026 · Inkling 2 Mini added; other rows re-read",d:"Artificial Analysis’s end-to-end output tokens per second, reasoning included, from request start to final token. The current Performance v3 method uses run medians over the past five days, equally weights available workloads, and uses a representative endpoint where available or a provider median. The headline matches the selected Index effort; missing identities retain the prior verified snapshot.",warn:"Method changed between 3 and 6 Nov 2026. Artificial Analysis replaced its output-speed figure with this end-to-end one, which counts the wait before the first token. Readings up to 3 Nov, still quoted in older changelog entries, are not comparable."},
-  ttft:{l:"Time to first answer token",s:"TTFAT s",g:"speed",f:"n1",hi:0,src:"Artificial Analysis",url:"https://artificialanalysis.ai/models",asof:"24 Nov 2026 · Inkling 2 Mini added; other rows re-read",d:"Seconds from request start to the first answer token, including reasoning time, under Artificial Analysis’s current Performance v3 method. Uses the same effort as the selected Index row. Current measurements were read from one coherent 17 Nov snapshot; missing identities retain the prior verified value.",warn:"Method changed between 3 and 6 Nov 2026. Artificial Analysis now publishes time to first answer token instead of time to first token. Many models that stream their reasoning used to show about a second here and now show their full thinking time. Readings up to 3 Nov, still quoted in older changelog entries, are not comparable."},
+  ttft:{l:"Time to first answer token",s:"TTFAT s",g:"speed",f:"n1",hi:0,src:"Artificial Analysis",url:"https://artificialanalysis.ai/models",asof:"24 Nov 2026 · Inkling 2 Mini added; other rows re-read",d:"Seconds from request start to the first answer token, including reasoning time, under Artificial Analysis’s current Performance v3 method. Uses the same effort as the selected Index row. Measurements were re-read on 24 Nov; missing identities retain the prior verified value.",warn:"Method changed between 3 and 6 Nov 2026. Artificial Analysis now publishes time to first answer token instead of time to first token. Many models that stream their reasoning used to show about a second here and now show their full thinking time. Readings up to 3 Nov, still quoted in older changelog entries, are not comparable."},
   ctx:{l:"Context window",s:"Context",g:"speed",f:"ctx",hi:1,src:"Provider documentation",url:"https://artificialanalysis.ai/models",asof:"24 Nov 2026 · Inkling 2 Mini model card; others last read 20 Nov",d:"Maximum context per provider documentation, including Anthropic’s Fable 5.2 model page. Vendor-published specifications, not measurements; every row is marked vendor."},
 
   swebv:{arch:"Saturated — seven models at or above 95%, the labs stopped reporting it, and Vals AI stopped running it on new models after 1 Sep 2026.",l:"SWE-bench Verified",s:"SWE-V",g:"coding",f:"pct",hi:1,col:1,
@@ -1538,7 +1538,7 @@ const PRICES = {
    SUBSCRIPTIONS
    What a person pays per month, and which board models that fee includes.
    Everything here is vendor-reported: each family's own pricing, help and docs
-   pages, read on PLAN_ASOF.  Nothing is estimated: a limit, multiplier or effort
+   pages, with source dates tracked by family.  Nothing is estimated: a limit, multiplier or effort
    list the vendor does not publish is left out, never guessed.
 
    PLAN_FAMILIES, one entry per product line:
@@ -1557,7 +1557,9 @@ const PRICES = {
      models  {board model name: "" or a short access note}; at least one
      lim     limits as published · note = anything else worth knowing
    ========================================================================= */
-const PLAN_ASOF = "23 Nov 2026";
+const PLAN_ASOF = "23 Nov 2026"; // newest family check, not a blanket verification date
+const PLAN_BASE_READ = "18 Nov 2026", PLAN_READ = {copilot:"23 Nov 2026"};
+const planRead = fam => PLAN_READ[fam] || PLAN_BASE_READ;
 const E5 = ["low","medium","high","xhigh","max"];
 const PLAN_FAMILIES = {
  claude:{vendor:"Anthropic",l:"Claude",kind:"flat",url:"https://claude.com/pricing",eff:E5,xu:"× Pro",
@@ -3078,7 +3080,7 @@ function renderSources(){
   }).join("");
   $("#planlist").innerHTML=Object.keys(PLAN_FAMILIES).map(f=>{const F=PLAN_FAMILIES[f], ps=PLANS.filter(p=>p.fam===f), lo=Math.min(...ps.map(p=>p.usd)), hi=Math.max(...ps.map(p=>p.usd));
     return `<div class="srccard"><h3>${esc(F.l)}</h3><p>${esc(F.burn)}</p>
-      <p style="font-size:11.5px;color:var(--ink-3)">${esc(F.vendor)} · ${ps.length} plan${ps.length>1?"s":""}, ${lo===hi?usd(lo):usd(lo)+" to "+usd(hi)} a month · ${F.kind==="flat"?"flat-rate":"token-metered"} · vendor pages read ${PLAN_ASOF}</p>
+      <p style="font-size:11.5px;color:var(--ink-3)">${esc(F.vendor)} · ${ps.length} plan${ps.length>1?"s":""}, ${lo===hi?usd(lo):usd(lo)+" to "+usd(hi)} a month · ${F.kind==="flat"?"flat-rate":"token-metered"} · vendor pages read ${planRead(f)}</p>
       <a href="${F.url}" target="_blank" rel="noopener">${F.url.replace(/^https:\/\//,"")}</a></div>`;}).join("");
 }
 
@@ -3127,8 +3129,8 @@ $("#minechip").onclick=()=>{ if(!state.mine.size){ $('.tab[data-p="subs"]').clic
 function subsList(m){
   const ps=plansOf(m.name);
   if(!ps.length) return `<p class="effh">Subscriptions</p><p class="dnote">No subscription on the board includes this model. It is reached through an API${m.open?" or by running the weights yourself":""}.</p>`;
-  return `<p class="effh">Subscriptions that include it · vendor pages, ${PLAN_ASOF}</p>`+ps.map(p=>{const note=p.models[m.name];
-    return `<div class="dline"><span class="k">${state.mine.has(p.id)?'<span class="mine" title="One of your plans">✓</span>':""}${esc(planName(p))}`
+  return `<p class="effh">Subscriptions that include it</p>`+ps.map(p=>{const note=p.models[m.name];
+    return `<div class="dline"><span class="k">${state.mine.has(p.id)?'<span class="mine" title="One of your plans">✓</span>':""}${esc(planName(p))} <small>· ${planRead(p.fam)}</small>`
       +`${isFlat(p)?"":'<span class="eff">token-metered</span>'}${note?`<span class="eff">${esc(note)}</span>`:""}${p.pin?`<span class="eff">${p.pin.join(", ")} effort only</span>`:""}</span>`
       +`<span class="v mono">${(q=>q?`<span class="reachv" title="Highest Index setting this plan runs">Index ${q.r.aaii}${effTag(q.r)}</span>`:"")(val(m,"aaii")!=null?planReach(p,m):null)}${usd(p.usd)}/mo</span></div>`;}).join("");
 }
@@ -3275,7 +3277,7 @@ function planDetail(p){
     ${p.note?`<p class="dnote">${esc(p.note)}</p>`:""}
     ${k!=null?`<p class="dnote"><b>Against the API.</b> One Index task with ${esc(b.m.name)}${effTag(b.r)} costs ${money(b.r.cost)} at API list prices, so the ${usd(p.usd)} fee equals ${tasksN(k)} such tasks a month.${!isFlat(p)&&F.atList?` The $${p.x} allowance covers about ${tasksN(p.x/b.r.cost)} of them.`:""}</p>`:""}
     <p class="effh">Board models, with the Index score each reaches on this plan</p>${mods}
-    <p class="dsrc">Source: <a href="${F.url}" target="_blank" rel="noopener">${F.url.replace(/^https:\/\//,"")}</a> and the vendor's help and docs pages, read ${PLAN_ASOF}.</p>
+    <p class="dsrc">Source: <a href="${F.url}" target="_blank" rel="noopener">${F.url.replace(/^https:\/\//,"")}</a> and the vendor's help and docs pages, read ${planRead(p.fam)}.</p>
   </div></td></tr>`;
 }
 function renderPlanTable(){
