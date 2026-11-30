@@ -80,6 +80,41 @@ try {
   if (asof !== ASOF) problems.push(`header ASOF "${asof}" ≠ "${ASOF}"`);
   if (+nm !== nModels) problems.push(`header model count ${nm} ≠ ${nModels}`);
   if (!(await page.locator("footer.foot").count())) problems.push("footer is missing");
+  // Every Board numeric cell uses its benchmark format in both lenses, including literal zeros.
+  // Render all models directly so archived and unpriced rows are covered without changing the filters.
+  const numeric = await page.evaluate(() => {
+    const saved = { lens: state.lens, sort: state.sort, dir: state.dir }, bad = [];
+    try {
+      for (const lens of ["sub", "api"]) {
+        state.lens = lens; renderBoard(MODELS);
+        const cols = boardCols();
+        for (const tr of document.querySelectorAll("#board tbody tr[data-m]")) {
+          const m = byName[tr.dataset.m];
+          cols.forEach((k, i) => {
+            if (k === "plan") return;
+            const cell = tr.children[i + 2], want = fmt(val(m, k), BENCH[k].f);
+            if (cell.firstChild?.textContent !== want || cell.classList.contains("na") !== (val(m, k) == null)) bad.push(`${lens}: ${m.name} ${k} is not ${want}`);
+          });
+        }
+        if (lens === "api") {
+          const row = [...document.querySelectorAll("#board tbody tr[data-m]")].find(r => r.dataset.m === "Command A+");
+          if (row?.children[cols.indexOf("price") + 2]?.textContent !== "$0.00") bad.push("Command A+ zero API blend is not $0.00");
+        }
+      }
+      for (const [f, want] of [["usd2", "$0.00"], ["pct", "0.0%"], ["n0", "0"], ["n1", "0.0"]]) if (fmt(0, f) !== want) bad.push(`zero ${f} is not ${want}`);
+      const holder = document.createElement("div"); holder.innerHTML = listPrice(byName["Command A+"]);
+      const prices = [...holder.querySelectorAll(".dline .v")].map(e => e.textContent);
+      if (prices.join("|") !== "$0.00|$0.00|—") bad.push(`Command A+ input/output/cache: ${prices.join("|")}`);
+      const ling = byName["Ling-3.2-air"];
+      if (!ling || listPrice(ling) || ["price", "costTask", "costTask502", "speed", "ttft"].some(k => val(ling, k) != null)) bad.push("Ling has manufactured price, cost or performance");
+      for (const n of ["ERNIE 5.5 Flash Preview", "Ling-3.2-air"]) {
+        const m = byName[n];
+        if (!m || val(m, "aaii502") == null || val(m, "aaii") != null || val(m, "costTask") != null || EFFORT[n] || effRowsAll(m).length || effCands().includes(m)) bad.push(`${n} lost separate v5.0.2 capability or leaked into v5.0.1 effort comparisons`);
+      }
+    } finally { Object.assign(state, saved); render(); }
+    return bad;
+  });
+  problems.push(...numeric.map(m => "numeric/version regression: " + m));
   const boardNames = () => page.locator("#board tbody tr[data-m]").evaluateAll(rs => rs.map(r => r.dataset.m));
   await page.fill("#q", "OpenAI");
   const openai = await boardNames();
@@ -173,6 +208,14 @@ try {
   if (!(await page.locator("#benchhost .card").count())) problems.push("Benchmarks tab rendered no cards");
   if (!(await page.locator("#caveats .srccard").count())) problems.push("Sources tab rendered no caveats");
   if (!(await page.locator("#planlist .srccard").count())) problems.push("Sources tab rendered no subscription plan sources");
+  const versionCharts = await page.evaluate(() => {
+    const names = k => [...document.querySelectorAll(`#benchhost [data-bench-bars="${k}"] rect[role="img"]`)].map(e => e.getAttribute("aria-label"));
+    return { capability: names("aaii502"), cost: names("costTask502"), old: names("aaii") };
+  });
+  for (const [name, score] of [["ERNIE 5.5 Flash Preview", "31.3"], ["Ling-3.2-air", "23.4"]]) {
+    if (!versionCharts.capability.some(s => s.startsWith(`${name}, ${score}, Independently run`)) || versionCharts.old.some(s => s.startsWith(name + ","))) problems.push(`${name} is not isolated in the v5.0.2 capability chart`);
+  }
+  if (!versionCharts.cost.some(s => s.startsWith("ERNIE 5.5 Flash Preview, $1.14,")) || versionCharts.cost.some(s => s.startsWith("Ling-3.2-air,"))) problems.push("v5.0.2 task-cost chart lost ERNIE or manufactured Ling cost");
   const sourceCount = await page.evaluate(() => Object.keys(BENCH).length);
   if ((await page.locator("#srclist .srccard").count()) !== sourceCount) problems.push(`Sources does not list all ${sourceCount} benchmarks`);
 
