@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import vm from "node:vm";
+import { checkAATasks } from "./check-aa-tasks.mjs";
 
 const file = process.argv[2] || join(dirname(fileURLToPath(import.meta.url)), "..", "index.html");
 const html = readFileSync(file, "utf8");
@@ -126,6 +127,9 @@ for (const [n, p] of Object.entries(PRICES)) {
   if (!byName[n]) err(`PRICES["${n}"]: no model with that name`);
   for (const f of ["in", "out"]) if (typeof p[f] !== "number") err(`PRICES["${n}"]: ${f} must be a number`);
 }
+
+/* ---------- isolated AA task snapshot ---------- */
+for (const e of checkAATasks(html)) err(e);
 
 /* ---------- subscriptions: PLAN_FAMILIES & PLANS ---------- */
 const planAsof = latestDate(PLAN_ASOF);
