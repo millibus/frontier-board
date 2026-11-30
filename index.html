@@ -2978,10 +2978,8 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!effClose()&&effUI
 
 /* ---------------- ranked at one effort level ---------------- */
 state.effLv="high";
-function renderEffLevel(rows){
+function renderEffLevel(rows,lvls){
   const at=lv=>rows.map(m=>({m,r:effRows(m).find(r=>r.e===lv)})).filter(o=>o.r);
-  const lvls=EFF_ORDER.filter(e=>at(e).length).reverse();
-  if(!lvls.includes(state.effLv)) state.effLv=lvls[0]||"high";
   refill($("#efflvsel"),lvls.map(e=>`<button type="button" class="chip" data-k="${e}" data-lv="${e}" aria-pressed="${e===state.effLv}">${EFF_NAME[e]} <span class="eff">${at(e).length}</span></button>`).join(""));
   $$("#efflvsel .chip").forEach(b=>b.onclick=()=>{state.effLv=b.dataset.lv; renderCharts(filtered());});
   const d=at(state.effLv).sort((a,b)=>b.r.aaii-a.r.aaii||(a.r.cost??1e9)-(b.r.cost??1e9));
@@ -3027,7 +3025,7 @@ function renderAATasks(){
       missing=candidates.filter(r=>c.get(r)==null).length, zero=candidates.filter(r=>c.get(r)===0).length;
     $("#"+c.id+"-count").textContent=`${rows.length} of ${n} source variants plotted; ${missing} missing, ${zero} zero-valued (zeros cannot appear on a log axis; retained in the table). AA ${source.indexVersion} · ${source.observedAt.slice(0,10)} UTC. Lower horizontal values use fewer resources; higher vertical values score better.`;
     aaTaskSidebar(rows);
-    const pts=rows.map(r=>({x:c.get(r),y:r.intelligenceIndex,label:r.shortName||r.name,fill:rosterColor(aaTaskModel.get(r.release.slug),aaRoster),
+    const pts=rows.map(r=>({sourceId:r.id,x:c.get(r),y:r.intelligenceIndex,label:r.shortName||r.name,fill:rosterColor(aaTaskModel.get(r.release.slug),aaRoster),
       tip:`<b>${esc(r.name)}</b><span class="tl">AA v${source.indexVersion} · ${esc(r.slug)}</span><span class="tl">${esc(r.suffix||r.effort?.label||"Setting not specified by AA")}</span>`
         +`<span class="tl">Index: ${r.intelligenceIndex.toFixed(2)}</span><span class="tl">${esc(c.title)}: ${esc(c.format(c.get(r)))}</span>`}));
     host.innerHTML=pts.length?scatterSvg(pts,{host,aria:`${c.title} versus AA v${source.indexVersion} intelligence at the exact published setting`,xfmt:c.format,yfmt:v=>String(Math.round(v)),xtitle:c.title,ytitle:`AA Intelligence Index v${source.indexVersion}`,maxLab:16}):'<p class="empty">No positive values to plot on a log axis for this setting; zero and missing values remain in the table.</p>';
@@ -3040,7 +3038,10 @@ function renderAATasks(){
       +[r.intelligenceIndex,r.intelligenceIndexOutputTokensPerTask?.output,r.intelligenceIndexOutputTokensPerTask?.reasoning,r.intelligenceIndexOutputTokensPerTask?.answer,r.intelligenceIndexTimePerTask,r.intelligenceIndexCostPerTask?.cost.total,r.intelligenceIndexCost?.total].map(v=>`<td>${number(v)}</td>`).join("")+"</tr>").join("")+"</tbody></table>";
 }
 
-function renderCharts(rows){ chartLayout(rows); renderBarsets(rows); renderEffort(rows); renderEffLines(); renderEffLevel(rows); renderQuad(rows); renderSpeedQ(rows); renderPPP(rows); renderAATasks(); }
+function renderCharts(rows){
+  const levels=new Set(rows.flatMap(m=>effRows(m).map(r=>r.e))), lvls=EFF_ORDER.filter(e=>levels.has(e)).reverse();
+  if(!levels.has(state.effLv)) state.effLv=lvls[0]||"high";
+  chartLayout(rows); renderBarsets(rows); renderEffort(rows); renderEffLines(); renderEffLevel(rows,lvls); renderQuad(rows); renderSpeedQ(rows); renderPPP(rows); renderAATasks(); }
 
 /* ---------------- price per point ---------------- */
 function renderPPP(rows){

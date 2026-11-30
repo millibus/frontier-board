@@ -47,14 +47,16 @@ try{
    assert.equal(await page.locator("#viewmodels li").count(),n);
    await page.selectOption(`#${id}-effort`,"all");
  }
- // Old board values must not leak into any v5.0.2 point, even at matching names.
- const isolated=await page.evaluate(()=>{
-   const before=JSON.stringify(AA_TASK_CHARTS.map(c=>aaTaskRows(c.id).map(r=>[r.id,c.get(r),r.intelligenceIndex])));
-   MODELS.forEach(m=>{if(m.s.aaii)m.s.aaii[0]=9999;});
-   Object.values(EFFORT).forEach(rs=>rs.forEach(r=>{r[1]=9999;r[2]=9999;r[3]=9999;}));
-   Object.values(PRICES).forEach(p=>{p.in=9999;p.out=9999;});renderAATasks();
-   return before===JSON.stringify(AA_TASK_CHARTS.map(c=>aaTaskRows(c.id).map(r=>[r.id,c.get(r),r.intelligenceIndex])));
- });assert(isolated,"board values leaked into separate AA snapshot");
+ // Intercept the real renderer input, not just dataset accessors. Compare before AND after corrupting the old board.
+ const expectedPairs = id=>source.rows.flatMap(r=>{const x=id==="tasktime"?(r.intelligenceIndexTimePerTask==null?null:r.intelligenceIndexTimePerTask/60):id==="tasktokens"?r.intelligenceIndexOutputTokensPerTask?.output:r.intelligenceIndexCost?.total;return x>0?[[r.id,x,r.intelligenceIndex]]:[];});
+ const rendered=id=>page.evaluate(id=>{const original=scatterSvg, old=state.sec;let points=null;
+   try{state.sec=id;scatterSvg=(pts,opts)=>{if(opts.host.id==="c-"+id)points=pts.map(p=>[p.sourceId,p.x,p.y]);return original(pts,opts);};renderAATasks();return points;}
+   finally{scatterSvg=original;state.sec=old;}
+ },id);
+ for (const mutate of [false,true]){
+   if(mutate) await page.evaluate(()=>{MODELS.forEach(m=>{if(m.s.aaii)m.s.aaii[0]=9999;});Object.values(EFFORT).flat().forEach(r=>{r[1]=9999;r[2]=9999;});Object.values(PRICES).forEach(p=>{p.in=9999;p.out=9999;});});
+   for (const id of ["tasktokens","tasktime","tasktotal"]) assert.deepEqual(await rendered(id),expectedPairs(id),`${id} plotted points differ from source (board mutated: ${mutate})`);
+ }
  await page.goto(base+"?tab=charts&chart=tasktotal");
  assert(await page.locator("#ch-tasktotal").isVisible(),"total-cost deep link did not select API lens");
  await page.click("#chart-tab-tasktime");
