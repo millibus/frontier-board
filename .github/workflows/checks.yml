@@ -39,3 +39,8 @@ jobs:
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
         run: node scripts/smoke.mjs
+
+      - name: AA task snapshot regressions
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: node scripts/test-aa-tasks.mjs
