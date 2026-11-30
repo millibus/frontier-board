@@ -952,7 +952,7 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
     </div>
     <div class="card" id="ch-tasktotal" data-lens="api">
       <div class="cardhead"><div><h2>Intelligence vs total Index cost · AA v5.0.2</h2>
-        <p class="sub">AA-published USD total to run its Intelligence Index evaluation workload for this exact variant, including input/cache and output costs. This is the source's <code>intelligenceIndexCost.total</code>, not dollars per task and not an arbitrary token budget. Task counts, repeats and coverage can vary; the source publishes no per-row task count here. It is not an equal-workload production quote. Missing totals are omitted, never derived from rounded prices or weighted cost per task. The table above also lists AA's weighted cost per task separately. <a href="https://artificialanalysis.ai/models" target="_blank" rel="noopener">AA source snapshot</a>, 30 Nov 2026 UTC.</p></div></div>
+        <p class="sub">AA-published USD total to run its Intelligence Index evaluation workload for this exact variant, including input/cache and output costs. This is the source's <code>intelligenceIndexCost.total</code>, not dollars per task and not an arbitrary token budget. Task counts, repeats and coverage can vary; the source publishes no per-row task count here. It is not an equal-workload production quote. Missing totals are omitted, never derived from rounded prices or weighted cost per task. The exact-value table in the <a href="#ch-tasktokens">output tokens chart</a> also lists AA's weighted cost per task separately. <a href="https://artificialanalysis.ai/models" target="_blank" rel="noopener">AA source snapshot</a>, 30 Nov 2026 UTC.</p></div></div>
       <div class="legend"><span><i style="background:var(--accent)"></i>Proprietary</span><span><i style="background:var(--open)"></i>Open weights</span></div>
       <label>Published effort <select id="tasktotal-effort" aria-label="Total Index cost chart effort"></select></label>
       <p class="sub" id="tasktotal-count"></p><div id="c-tasktotal"></div>
@@ -1004,8 +1004,8 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
    whichever models have a score.  Check with: node scripts/check-data.mjs
    ========================================================================= */
 
-const ASOF = "24 Nov 2026";
-const ASOF_NOTE = "24 Nov 2026 · Added Inkling 2 Mini (Thinking Machines, open weights, 20 Nov), re-read Arena’s 22 Nov text and 23 Nov WebDev snapshots, the Artificial Analysis cost, speed and latency tables, MathArena’s refit, OpenRouter’s τ²-bench Airline results and the Vals AI GPQA and SWE-bench pages, and noted that Artificial Analysis now prices Gemini 4 Carbon and Argon at the standard $4/$20 list. Copilot plans were checked on 23 Nov; other vendors’ plans retain the 18 Nov snapshot.";
+const ASOF = "30 Nov 2026";
+const ASOF_NOTE = "30 Nov 2026 UTC · New task-resource charts use Artificial Analysis Index v5.0.2. Main board Index and effort comparisons retain their 24 Nov v5.0.1 snapshot. Copilot plans were checked 23 Nov; other plans 18 Nov.";
 
 const BENCH = {
   frontiercode2:{l:"FrontierCode 2.0",s:"FrontierCode 2.0",g:"coding",f:"pct",hi:1,src:"Vendor comparison tables",url:"https://www.anthropic.com/claude-fable-and-mythos-5-2",asof:"18 Nov 2026",d:"Maintainer-acceptance coding evaluation, version 2.0, with figures from launch tables published by Anthropic, OpenAI and Google DeepMind. Fable 5.2/5.1 use xhigh effort, Gemini 4 Carbon uses medium, and Gemini 4 Neon uses high. Not comparable to the original FrontierCode column.",warn:"Vendor-reported launch results; use each row’s effort and benchmark-version notes. Not an independent evaluation."},
@@ -1847,6 +1847,10 @@ const PLANS = [
 
 /* What changed, newest first. tag: add | rescale | data | move | feature */
 const CHANGELOG = [
+{d:"30 Nov 2026",items:[
+  ["feature","Charts now show one plot at a time, with keyboard-selectable tabs, a desktop model sidebar, independent model and view resets, and PNG export in either theme."],
+  ["data","Added a separate Artificial Analysis v5.0.2 snapshot: 158 source variants with same-run Index scores and published output tokens/task, inference time/task and total Index workload cost where available. Missing values are not estimated. The previous v5.0.1 board is not re-scored."]
+]},
 {d:"24 Nov 2026",items:[
   ["add","Inkling 2 Mini (Thinking Machines, 20 Nov): open-weights looped mixture-of-experts, 26.4B total / 3.4B active, Apache 2.0, up to 1M tokens of context. Artificial Analysis Index 20 at $0.59 per task, 187 tok/s and 21.89 s to first answer token; blended price 9 cents ($0.15/$0.50 per million tokens). Arena text 1367 and WebDev 1560. Vals AI Terminal-Bench 4.0 6.57% and Science 0%. ARC Prize 84.5% on ARC-AGI-1 and 49.3% on ARC-AGI-2 ($0.14 per task) at xhigh. Thinking Machines reports DeepSWE v1.1 at 48.2% (vendor-run)."],
   ["data","Arena text (22 Nov snapshot, style control) and WebDev (23 Nov snapshot) were re-read from Arena’s official Hugging Face dataset (arena.ai itself still blocks scripts). 23 text and 32 WebDev ratings moved, mostly by one to three points, and vote counts were refreshed. Examples: Fable 5.2 text 1503→1502 and WebDev 1823→1822; GPT-6.2 Astra text 1468→1467 and WebDev 1759→1761; GPT-6.2 Sol text 1465→1464; Gemini 4 Neon text 1513→1512 and WebDev 1763→1765; Opus 5.5 WebDev 1818→1820. Model notes that quoted the old figures were updated."],
@@ -2473,15 +2477,16 @@ const modelTip=(m,lines)=>`<b>${esc(m.name)}</b><span class="tl"><span>${esc(m.p
   +lines.map(([k,v])=>`<span class="tl"><span>${k}</span><span>${v}</span></span>`).join("");
 // Stable provider families and model shades, independent of selection order. The ink mix adapts to either theme.
 const PROVIDER_HUES={OpenAI:212,Anthropic:25,Google:152,DeepSeek:260,Meta:222,Mistral:345,xAI:190,Alibaba:280,"Moonshot AI":48};
-function modelColor(m){
-  const peers=MODELS.filter(p=>p.prov===m.prov).map(p=>p.name).sort(), i=peers.indexOf(m.name);
+const modelColor=m=>rosterColor(m,MODELS);
+function rosterColor(m,roster){
+  const peers=roster.filter(p=>p.prov===m.prov).map(p=>p.name).sort(), i=peers.indexOf(m.name);
   const hash=[...m.prov].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0), hue=PROVIDER_HUES[m.prov]??hash%360;
   // Alternate dark/light ranks so adjacent model names do not get almost identical shades.
   const rank=i%2?peers.length-1-Math.floor(i/2):i/2, mix=peers.length<2?84:40+60*rank/(peers.length-1);
   const light=hue>=45&&hue<=75?29:hue>75&&hue<180?35:44;
   return `color-mix(in srgb, light-dark(hsl(${hue} 72% ${light}%), hsl(${hue} 72% 66%)) ${mix.toFixed(2)}%, var(--ink))`;
 }
-const idFill=modelColor;
+const idFill=m=>modelColor(m);
 
 /* ---------------- quadrant scatter (price) ---------------- */
 function renderQuad(rows){
@@ -3001,9 +3006,17 @@ function aaTaskRows(id,effort="all"){
   const c=AA_TASK_CHARTS.find(c=>c.id===id);
   return AA_TASK_SNAPSHOT.rows.filter(r=>(effort==="all"||aaTaskEffort(r)===effort)&&r.intelligenceIndex!=null&&Number.isFinite(c.get(r))&&c.get(r)>0);
 }
+const aaTaskModels=[...new Map(AA_TASK_SNAPSHOT.rows.map(r=>[r.release.slug,{name:r.release.name,prov:r.creator?.name||"Unknown",open:r.isOpenWeights}])).entries()];
+const aaTaskModel=new Map(aaTaskModels), aaRoster=[...aaTaskModel.values()];
+function aaTaskSidebar(rows){
+  $("#modelheading").textContent="Published settings";
+  $("#modelhelp").textContent="Showing the plotted AA v5.0.2 variants. Use this chart’s effort filter; board filters do not apply.";
+  $("#viewmodels").innerHTML=rows.map(r=>{const m=aaTaskModel.get(r.release.slug);return `<li><i style="background:${rosterColor(m,aaRoster)}"></i><span>${esc(r.name)}<small>${esc(m.prov)} · ${m.open?"Open weights":"Proprietary"}</small></span></li>`;}).join("")||"<li>No plotted variants at this setting.</li>";
+}
 function renderAATasks(){
   const source=AA_TASK_SNAPSHOT, number=v=>v==null?"—":String(v);
   for(const c of AA_TASK_CHARTS){
+    if(state.sec!==c.id) continue;
     const select=$("#"+c.id+"-effort"), host=$("#c-"+c.id);
     if(!select.options.length){
       const efforts=[...new Set(source.rows.map(aaTaskEffort))];
@@ -3013,13 +3026,15 @@ function renderAATasks(){
     const rows=aaTaskRows(c.id,select.value), candidates=source.rows.filter(r=>select.value==="all"||aaTaskEffort(r)===select.value), n=candidates.length,
       missing=candidates.filter(r=>c.get(r)==null).length, zero=candidates.filter(r=>c.get(r)===0).length;
     $("#"+c.id+"-count").textContent=`${rows.length} of ${n} source variants plotted; ${missing} missing, ${zero} zero-valued (zeros cannot appear on a log axis; retained in the table). AA ${source.indexVersion} · ${source.observedAt.slice(0,10)} UTC. Lower horizontal values use fewer resources; higher vertical values score better.`;
-    const pts=rows.map(r=>({x:c.get(r),y:r.intelligenceIndex,label:r.shortName||r.name,fill:r.isOpenWeights?"var(--open)":"var(--accent)",
+    aaTaskSidebar(rows);
+    const pts=rows.map(r=>({x:c.get(r),y:r.intelligenceIndex,label:r.shortName||r.name,fill:rosterColor(aaTaskModel.get(r.release.slug),aaRoster),
       tip:`<b>${esc(r.name)}</b><span class="tl">AA v${source.indexVersion} · ${esc(r.slug)}</span><span class="tl">${esc(r.suffix||r.effort?.label||"Setting not specified by AA")}</span>`
         +`<span class="tl">Index: ${r.intelligenceIndex.toFixed(2)}</span><span class="tl">${esc(c.title)}: ${esc(c.format(c.get(r)))}</span>`}));
     host.innerHTML=pts.length?scatterSvg(pts,{host,aria:`${c.title} versus AA v${source.indexVersion} intelligence at the exact published setting`,xfmt:c.format,yfmt:v=>String(Math.round(v)),xtitle:c.title,ytitle:`AA Intelligence Index v${source.indexVersion}`,maxLab:16}):'<p class="empty">No positive values to plot on a log axis for this setting; zero and missing values remain in the table.</p>';
     wire(host);
   }
   // Exact source numbers and links remain available without hover, including nulls.
+  if(state.sec!=="tasktokens" || $("#aatask-table table")) return;
   $("#aatask-table").innerHTML='<table><thead><tr><th scope="col">AA model / setting</th><th scope="col">Index v5.0.2</th><th scope="col">Output tokens/task</th><th scope="col">Reasoning tokens/task</th><th scope="col">Answer tokens/task</th><th scope="col">Time/task (seconds)</th><th scope="col">USD / weighted task</th><th scope="col">USD / source Index run</th></tr></thead><tbody>'
     +source.rows.map(r=>`<tr><th scope="row"><a href="${source.source}/${encodeURIComponent(r.release.slug)}" target="_blank" rel="noopener">${esc(r.name)}</a><small> · ${esc(r.slug)}</small></th>`
       +[r.intelligenceIndex,r.intelligenceIndexOutputTokensPerTask?.output,r.intelligenceIndexOutputTokensPerTask?.reasoning,r.intelligenceIndexOutputTokensPerTask?.answer,r.intelligenceIndexTimePerTask,r.intelligenceIndexCostPerTask?.cost.total,r.intelligenceIndexCost?.total].map(v=>`<td>${number(v)}</td>`).join("")+"</tr>").join("")+"</tbody></table>";
@@ -3761,15 +3776,6 @@ function urlLand(){
   const land=()=>{ if(secPin&&state.sec&&curTab()==="quad"&&!cmpSheet.open) secGo(state.sec); };
   if(state.sec){ secPin=true; land(); requestAnimationFrame(()=>requestAnimationFrame(land)); } else secY=scrollY;
   syncURL();
-  // Below-fold chart geometry can settle after fonts.ready (e.g. when an earlier card wraps).
-  // Keep the shared chart aligned until the visitor interacts; never pull them back afterwards.
-  if(state.sec && window.ResizeObserver){
-    const align=new ResizeObserver(()=>{ if(secInput===-Infinity) land(); });
-    [...secCards(),$(".top"),$(".rail")].forEach(el=>align.observe(el));
-    const stop=()=>{align.disconnect(); for(const ev of inputs) removeEventListener(ev,stop,true);};
-    const inputs=["wheel","touchstart","pointerdown","keydown"];
-    for(const ev of inputs) addEventListener(ev,stop,{capture:true,passive:true});
-  }
   // late fonts change text heights above the section: land again each time, unless the visitor has scrolled away meanwhile
   document.fonts&&document.fonts.ready&&document.fonts.ready.then(land,land);
   if(document.readyState!=="complete") addEventListener("load",land);

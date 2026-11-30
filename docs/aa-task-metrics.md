@@ -4,7 +4,7 @@
 
 The implementation deliberately does **not** append task metrics to `EFFORT`, `MODELS.s`, or `PRICES`. The board describes AA Intelligence Index v5.0.1; the live AA models page identifies v5.0.2 and includes Terminal-Bench 4.1, while the intelligence methodology page still identifies v5.0.1 and Terminal-Bench 4.0.[1][3] Matching rounded scores do not prove snapshot compatibility. The three new charts therefore use their own intelligence scores and explicit v5.0.2 labels, date, and effort filters. No score, speed, price or effort tuple is borrowed from the board.
 
-The source data was observed at `2026-11-30T04:35:29.334153+00:00` (29 November in America/Los_Angeles). This is an observation timestamp, **not** the date AA ran each evaluation. Top-level `ASOF` and `CHANGELOG` were intentionally left for the parent integrator.
+The source data was observed at `2026-11-30T04:35:29.334153+00:00` (29 November in America/Los_Angeles). This is an observation timestamp, **not** the date AA ran each evaluation.
 
 ## Retrieval and evidence
 

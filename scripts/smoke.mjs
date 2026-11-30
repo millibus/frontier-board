@@ -815,10 +815,11 @@ try {
       if (!active) bad(`${key} did not select/focus ${id} with roving tabindex`);
     }
     await p.click('#lens [data-v="sub"]');
+    const lastSub=await p.locator('#jump a:not([data-lens="api"])').last().getAttribute('aria-controls');
     await p.locator('#jump [aria-selected="true"]').focus(); await p.keyboard.press("End");
-    if (await p.locator('#jump [aria-selected="true"]').getAttribute("aria-controls") !== "ch-ctx") bad("keyboard navigation focused an API-only chart under the monthly-plan lens");
+    if (await p.locator('#jump [aria-selected="true"]').getAttribute("aria-controls") !== lastSub) bad("keyboard navigation focused an API-only chart under the monthly-plan lens");
     await p.keyboard.press(" ");
-    if (!(await p.locator("#ch-ctx").isVisible())) bad("Space did not activate the focused chart tab");
+    if (!(await p.locator("#"+lastSub).isVisible())) bad("Space did not activate the focused chart tab");
     await p.click('#lens [data-v="api"]');
     // Every chart under both themes: exactly one visible panel, only dashed horizontal gridlines, real decodable opaque PNG.
     for (const theme of ["light", "dark"]) {
