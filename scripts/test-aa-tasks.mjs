@@ -47,7 +47,6 @@ try{
    assert.equal(await page.locator("#viewmodels li").count(),n);
    await page.selectOption(`#${id}-effort`,"all");
  }
- // Intercept the real renderer input, not just dataset accessors. Compare before AND after corrupting the old board.
  const expectedPairs = id=>source.rows.flatMap(r=>{const x=id==="tasktime"?(r.intelligenceIndexTimePerTask==null?null:r.intelligenceIndexTimePerTask/60):id==="tasktokens"?r.intelligenceIndexOutputTokensPerTask?.output:r.intelligenceIndexCost?.total;return x>0?[[r.id,x,r.intelligenceIndex]]:[];});
  const rendered=id=>page.evaluate(id=>{const original=scatterSvg, old=state.sec;let points=null;
    try{state.sec=id;scatterSvg=(pts,opts)=>{if(opts.host.id==="c-"+id)points=pts.map(p=>[p.sourceId,p.x,p.y]);return original(pts,opts);};renderAATasks();return points;}

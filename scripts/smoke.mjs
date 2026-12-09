@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-/* Headless-Chromium smoke test for index.html: serves the repo over local HTTP,
-   exercises every tab, both pricing lenses, keyboard navigation and responsive
-   layouts, and checks the header against the data. Uses an existing playwright / playwright-core install
-   (local or global); nothing is added to the site.
-   Usage: node scripts/smoke.mjs   (CHROMIUM_PATH overrides the browser binary) */
 import { createServer } from "node:http";
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -46,8 +41,6 @@ const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 const problems = [];
 try {
   const page = await browser.newPage();
-  // Google Fonts may be blocked in sandboxes, and the browser asks for a favicon the site has never had; neither is a page bug.
-  // Match on the failing request's URL, so any other failed request (same-origin or not) is still reported.
   const ignorable = u => /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u) || /\/favicon\.ico(\?|$)/.test(u);
   page.on("pageerror", e => problems.push(`pageerror: ${e.message}`));
   page.on("console", m => { const u = m.location()?.url || ""; if (m.type() === "error" && !ignorable(u)) problems.push(`console: ${m.text()}${u ? ` (${u})` : ""}`); });
@@ -80,8 +73,6 @@ try {
   if (asof !== ASOF) problems.push(`header ASOF "${asof}" ≠ "${ASOF}"`);
   if (+nm !== nModels) problems.push(`header model count ${nm} ≠ ${nModels}`);
   if (!(await page.locator("footer.foot").count())) problems.push("footer is missing");
-  // Every Board numeric cell uses its benchmark format in both lenses, including literal zeros.
-  // Render all models directly so archived and unpriced rows are covered without changing the filters.
   const numeric = await page.evaluate(() => {
     const saved = { lens: state.lens, sort: state.sort, dir: state.dir }, bad = [];
     try {
@@ -132,7 +123,6 @@ try {
     }
   }
   await page.fill("#q", "");
-  // the Archive: hidden by default, no plan's model in it, and one button shows and hides it again
   {
     const nArch = await page.evaluate(() => ARCHIVE.size);
     const planned = await page.evaluate(() => PLANS.flatMap(p => Object.keys(p.models)).filter(n => ARCHIVE.has(n)));
@@ -144,14 +134,12 @@ try {
       if (shownAll !== nArch) problems.push(`Show the Archive brought back ${shownAll} of ${nArch} archived models`);
       await page.click("#archbtn");
       if ((await page.locator("#board tbody tr[data-m]").count()) !== rows) problems.push("Hide the Archive did not restore the default Board");
-      // a search that only archived models match says so
       const arch1 = await page.evaluate(() => [...ARCHIVE][0]);
       await page.fill("#q", arch1);
       if (!/match(es)? in archived models/.test(await page.textContent("#archnote"))) problems.push(`searching "${arch1}" does not point to the archived match`);
       await page.fill("#q", "");
     }
   }
-  // under the subscription lens a plan cell says what that plan reaches when it is below the model's best
   {
     const lower = await page.evaluate(() => MODELS.filter(m => m.tier !== "archive" && val(m, "aaii") != null).map(m => { const p = cheapPlan(m.name), q = p && planReach(p, m); return q && q.r.aaii < val(m, "aaii") ? [m.name, q.r.aaii] : null; }).filter(Boolean)[0]);
     if (lower) {
@@ -159,7 +147,6 @@ try {
       if (!cell.includes(`Index ${lower[1]}`)) problems.push(`${lower[0]}'s plan cell does not say its plan reaches Index ${lower[1]}`);
     }
   }
-  // keyboard: a model name and a column heading are buttons, Enter works, and focus stays put after the re-render
   {
     const first = page.locator("#board tbody tr[data-m] .rowbtn").first(), name = await page.locator("#board tbody tr[data-m]").first().getAttribute("data-m");
     await first.focus(); await page.keyboard.press("Enter");
@@ -172,7 +159,6 @@ try {
     if ((await page.evaluate(() => document.activeElement?.closest("th")?.dataset.k)) !== "name") problems.push("focus left the heading after sorting");
     await page.evaluate(() => { state.sort = "aaii"; state.dir = -1; render(); });
   }
-  // the coverage grid: a model name opens its scores as text from the keyboard
   {
     await page.click('.tab[data-p="bench"]');
     await page.locator("#benchhost .covbtn").first().focus(); await page.keyboard.press("Enter");
@@ -181,7 +167,6 @@ try {
     await page.keyboard.press("Enter");
     await page.click('.tab[data-p="board"]');
   }
-  // the model filters show only where they apply, and a tab picked after scrolling opens at its top
   {
     await page.evaluate(() => scrollTo(0, 2500));
     await page.click('.tab[data-p="subs"]');
@@ -219,7 +204,6 @@ try {
   const sourceCount = await page.evaluate(() => Object.keys(BENCH).length);
   if ((await page.locator("#srclist .srccard").count()) !== sourceCount) problems.push(`Sources does not list all ${sourceCount} benchmarks`);
 
-  /* ---------- subscriptions: the tab, the visitor's plans, the pricing lens (begin) ---------- */
   {
     const bad = m => problems.push("subscriptions: " + m);
     const pressed = (s, v) => page.getAttribute(s, "aria-pressed").then(a => a === v);
@@ -231,19 +215,16 @@ try {
     if (await page.locator("#c-sbladder .ring").count()) bad("the plan chart rings a plan as yours before any plan is picked");
     if (!(await page.locator("#c-sbuse .frontline").count())) bad("the model-and-effort chart has no Pareto frontier");
     if (!(await page.textContent("#sbuse-front")).includes("→")) bad("the model-and-effort chart lists no frontier settings");
-    // every plan must chart without an error, and say so when nothing it offers has been measured
     const each = await page.evaluate(() => PLANS.map(p => { state.subPlan = p.id; renderUse();
       return document.querySelector("#c-sbuse svg") || document.querySelector("#c-sbuse .empty") ? null : p.id; }).filter(Boolean));
     if (each.length) bad(`these plans drew neither a chart nor a notice: ${each.join(", ")}`);
     await page.evaluate(() => { state.subPlan = null; renderUse(); });
-    // the budget shortlist: three answer cards, a bigger budget never lowers the winner, the budget travels in the link
     if ((await page.locator("#sbcards .sb-card").count()) !== 3) bad("the ≤$20 budget does not show three answer cards");
     const winAt = async c => { await page.click(`#sbbudget [data-cap="${c}"]`); return +(await page.textContent("#sbcards .sb-card.win .sb-ix b")); };
     const w20 = await winAt(20), wAny = await winAt("Infinity");
     if (!(wAny >= w20)) bad(`the Any budget's winner (Index ${wAny}) scores below the ≤$20 winner (${w20})`);
     if (!page.url().includes("budget=any")) bad("the budget is not in the URL");
     await page.click('#sbbudget [data-cap="20"]');
-    // two plans to compare: the tray, then a sheet with both plans and their effort levels; Escape and a tab switch close it
     const cmpIds = await page.$$eval("#sbcards [data-sbcmp]", bs => bs.slice(0, 2).map(b => b.dataset.sbcmp));
     await page.click(`#sbcards [data-sbcmp="${cmpIds[0]}"]`);
     if (!(await page.locator("#sbgo").evaluate(b => {
@@ -256,7 +237,6 @@ try {
     if (!(await page.locator("#sbsheet").isVisible())) bad("the compare sheet did not open");
     if ((await page.locator("#sbgrid .gh").count()) !== 2) bad("the compare sheet does not show the two plans");
     if (!(await page.locator("#sbgrid .sb-eff i").count())) bad("the compare sheet draws no effort levels");
-    // the sheet is modal: Tab and Shift+Tab stay inside it
     const inSheet = () => page.evaluate(() => document.querySelector(".sb-sheetin").contains(document.activeElement));
     await page.keyboard.press("Shift+Tab");
     if (!(await inSheet())) bad("Shift+Tab from the compare sheet's Close button left the sheet");
@@ -270,7 +250,6 @@ try {
     await page.click('.tab[data-p="subs"]');
     await page.click("#sbclr");
     if (await page.locator("#sbtray").isVisible()) bad("clearing the comparison left the tray up");
-    // a row opens its detail with a link to the vendor's page
     await page.click("#sbd-all > summary");
     const head = page.locator('#plantab th[data-k="idx"]');
     await head.locator(".thbtn").press("Enter");
@@ -288,7 +267,6 @@ try {
       await have.press("Enter");
       if (await have.getAttribute("aria-pressed") !== on || !(await have.evaluate(b => document.activeElement === b))) bad("toggling a plan with the keyboard did not update its button and retain focus");
     }
-    // picking a plan: the chip, the summary, the URL, the Board marks and the filter
     await page.click("#sbpickb");
     await page.click(`#sbpick [data-plan="${pid}"]`);
     if (!(await pressed(`#sbpick [data-plan="${pid}"]`, "true"))) bad("a picked plan chip is not pressed");
@@ -303,7 +281,6 @@ try {
     const shown = +(await page.textContent("#shown"));
     if (shown !== nIn) bad(`In my plans shows ${shown} models, the plan has ${nIn}`);
     if (!page.url().includes("mine=1")) bad("the In my plans filter is not in the URL");
-    // opening a model the plan leaves out clears the filter, and the URL must say so too
     const outside = await page.evaluate(id => MODELS.find(m => m.tier !== "legacy" && !(m.name in PLANS.find(p => p.id === id).models)).name, pid);
     await page.evaluate(n => openModel(n), outside);
     if (page.url().includes("mine=1")) bad("opening a model outside the picked plans cleared the filter but left mine=1 in the URL");
@@ -311,7 +288,6 @@ try {
     if (!page.url().includes("mine=1")) bad("the In my plans filter is not in the URL after it is turned back on");
     await page.click("#minechip");
     await page.evaluate(() => { state.tiers = new Set(["frontier", "challenger"]); render(); });
-    // the link restores the plans in a fresh page
     const again = await browser.newPage();
     await again.goto(url + `?tab=subscriptions&budget=&plans=${pid},not-a-plan&plan=muse-power`, { waitUntil: "load" });
     if ((await again.evaluate(() => [...state.mine].join())) !== pid) bad("a link's plans= did not restore the picked plans, or kept an unknown id");
@@ -325,18 +301,15 @@ try {
     });
     if (!legend) bad("the usage chart legend does not match the models with measured cost");
     await again.close();
-    // a link from before the lens existed that names an API-price chart still lands on it
     for (const old of ["?tab=charts&chart=price", "#ch-ppp"]) {
       const o = await browser.newPage();
       await o.goto(page.url().replace(/[?#].*$/, "") + old, { waitUntil: "load" });
       if (!(await o.locator("#ch-" + old.replace(/.*[=-]/, "")).isVisible())) bad(`the older link ${old} opens with its chart hidden`);
       await o.close();
     }
-    // the pricing lens: API brings back the blended price column and the API-price charts
     await page.click('#lens [data-v="api"]');
     if (!(await page.locator("#board thead th[data-k='price']").count()) || (await page.locator("#board thead th[data-k='plan']").count())) bad("the API lens does not swap the plan column for the blended price");
     if (!page.url().includes("lens=api")) bad("the API lens is not in the URL");
-    // Give two candidates the same lowest price, with the lower Index first in both data and name order.
     const tied = await page.evaluate(() => {
       const candidates = MODELS.filter(m => !["legacy", "archive"].includes(m.tier) && m.s.aaii && m.s.price);
       const low = candidates[0], high = candidates.find(m => m.name.localeCompare(low.name) > 0);
@@ -364,22 +337,17 @@ try {
       if (!(await page.locator("#ch-"+c).isVisible())) bad(`${c} cannot be selected under the API lens`);
       if ((await page.locator('#chartstage > .card:visible').count()) !== 1) bad("more than one chart is visible");
     }
-    // an API-only chart named in the URL is dropped when the lens it needs is switched off
     await page.click('#jump a[href="#ch-ppp"]');
     if (!page.url().includes("chart=ppp")) bad("following the Price of a point jump link did not put chart=ppp in the URL");
-    // read the URL in the same task as the click: a later scroll event can hide the bug by re-tracking the section
     const afterLens = await page.evaluate(() => { document.querySelector('#lens [data-v="sub"]').click(); return location.search; });
     if (/chart=(price|blend|ppp)/.test(afterLens)) bad(`switching to the subscription lens left an API-only chart in the URL: ${afterLens}`);
     for (const c of ["#ch-price", "#ch-blend", "#ch-ppp"]) if (await page.locator(c).isVisible()) bad(`${c} is shown under the subscription lens`);
     if (!(await page.locator('#cmpgroups [data-g="mine"]').count())) bad("the effort charts offer no My plans group once a plan is picked");
-    // leave the page as it was found: no plans, subscription lens, Board tab
     await page.evaluate(id => { planToggle(id); try { localStorage.removeItem("fb-plans"); localStorage.removeItem("fb-lens"); } catch (e) {} }, pid);
     await page.click('.tab[data-p="board"]');
     if (/plans=|lens=|mine=/.test(page.url())) bad(`clearing the plans left "${page.url().split("?")[1] || ""}" in the URL`);
   }
-  /* ---------- subscriptions (end) ---------- */
 
-  // Wide charts should preserve the scale of their marks when a card has spare room.
   const svgScale = svg => svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.click("#t-quad");
@@ -387,8 +355,6 @@ try {
   if (await page.locator("#ch-ctx svg").evaluate(svgScale) > 1.5) problems.push("monthly-plan Context chart is inflated over 1.5×");
   const group = page.locator("#c-ctx [data-grp]").first();
   if (await group.getAttribute("tabindex") !== "0") problems.push("Context groups are not in the keyboard tab order");
-  // Look the group up in the same task as the check: the chart can re-render after the resize and tab switch above,
-  // and a node resolved earlier may already be detached, where focus() does nothing.
   const expanded = await page.evaluate(() => {
     const g = document.querySelector("#c-ctx [data-grp]");
     g.focus({ preventScroll: true });
@@ -409,20 +375,17 @@ try {
   await page.goto(url + "?tab=charts&chart=price&lens=sub", { waitUntil: "load" });
   if (new URL(page.url()).searchParams.get("chart") === "price" || await page.locator("#ch-price").isVisible()) problems.push("an explicit monthly-plan link retained the API price chart");
   await page.click("#t-bench");
-  // Give one real benchmark card a full row to reproduce the wide-card layout.
   const benchmarkBar = p => p.locator('#benchhost [data-bench-bars="aaii"] svg');
   const singleBar = benchmarkBar(page);
   await singleBar.evaluate(svg => { svg.closest(".card").style.gridColumn = "1 / -1"; });
   if (await singleBar.evaluate(svgScale) > 1.5) problems.push("single-card Benchmarks chart is inflated over 1.5×");
 
-  /* ---------- effort-line charts: drawing, point details, hit testing (begin) ---------- */
   {
     const bad = m => problems.push("effort lines: " + m);
     const C = "#c-effcost", vp = page.viewportSize();
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.click('.tab[data-p="quad"]');
-    await page.waitForTimeout(300); // the debounced resize re-render
-    // desktop: the two effort charts keep their shared controls in the right sidebar
+    await page.waitForTimeout(300);
     {
       for (const id of ["efflat", "effcost"]) {
         await page.click(`#jump a[href="#ch-${id}"]`);
@@ -433,20 +396,18 @@ try {
     }
     await page.evaluate(() => { window.__cmp = state.cmp; state.cmp = { linear: false, pareto: false, labels: true, hideEff: new Set() }; effChange(effPreset("default")); });
     const toChart = () => page.evaluate(c => scrollBy(0, document.querySelector(c).getBoundingClientRect().top - 230), C);
-    const at = async (i, f = null) => page.evaluate(([c, i, f]) => { // client position of point i, or part of the way towards point f[0]
+    const at = async (i, f = null) => page.evaluate(([c, i, f]) => {
       const ch = effUI.charts[c], b = ch.svg.getBoundingClientRect(), k = b.width / ch.g.W, p = ch.P[i], q = f ? ch.P[f[0]] : p, t = f ? f[1] : 0;
       return [b.left + (p.px + (q.px - p.px) * t) * k, b.top + (p.py + (q.py - p.py) * t) * k]; }, [C, i, f]);
     const card = page.locator(`${C} .effcard`), away = () => page.mouse.move(5, 5);
     const ui = () => page.evaluate(c => ({ hov: effUI.hov && effUI.hov.host === c ? effUI.hov.i : -1, pin: effUI.pin, latch: effUI.latch,
       hl: document.querySelector(c + " .effsvg").classList.contains("hl"), on: [...document.querySelectorAll(c + " .effg.on")].map(g => g.dataset.m) }), C);
     await toChart();
-    // a point with no neighbour inside its hit area, and what its card should say
     const iso = await page.evaluate(c => { const P = effUI.charts[c].P, p = P.find(p => P.every(q => q === p || Math.hypot(q.px - p.px, q.py - p.py) > 30)), r = p.r;
       return { i: p.i, name: p.m.name, level: EFF_NAME[r.e], dd: [String(r.aaii), r.cost != null ? money(r.cost) : "—", r.speed != null ? r.speed + " tok/s" : "—", r.ttft != null ? r.ttft + " s" : "—"], url: BENCH.aaii.url, n: P.length }; }, C);
-    await page.waitForTimeout(400); // let the section tracker write the scrolled-to chart into the URL first
+    await page.waitForTimeout(400);
     const href0 = page.url();
 
-    // hover shows a card, crosshairs and the emphasis; nothing is pinned yet
     await page.mouse.move(...await at(iso.i));
     if (!(await card.isVisible())) bad("hovering a point shows no card");
     const hoverText = await card.innerText();
@@ -460,7 +421,6 @@ try {
     await away();
     if (await card.isVisible()) bad("an unpinned card stays after the pointer leaves");
 
-    // click pins: the fields, the source link, survival, and both ways of closing
     await page.mouse.click(...await at(iso.i));
     await away();
     if (!(await card.isVisible())) bad("a pinned card does not survive the pointer leaving");
@@ -479,7 +439,6 @@ try {
     await page.keyboard.press("Escape");
     if (await card.isVisible()) bad("Escape does not close the card");
 
-    // keyboard: points are focusable and named, Enter pins, Space releases
     const hit = page.locator(`${C} .effhit`).nth(iso.i);
     if (!(await hit.getAttribute("aria-label") || "").startsWith(iso.name + ", ")) bad("a point's accessible name does not start with its model");
     await hit.focus(); await page.keyboard.press("Enter");
@@ -488,13 +447,11 @@ try {
     if ((await ui()).pin) bad("Space on the pinned point does not release it");
     await page.evaluate(() => document.activeElement.blur());
 
-    // a re-render drops a card whose model is no longer drawn
     await page.mouse.click(...await at(iso.i)); await away();
     await page.evaluate(n => effChange([...state.effSel].filter(x => x !== n)), iso.name);
     if ((await ui()).pin || await card.isVisible()) bad("a card outlives its model being removed");
     await page.evaluate(() => effChange(effPreset("default")));
 
-    // a label click latches the highlight, hover-out of a picker chip keeps it, a second click releases it
     await toChart();
     const lab = page.locator(`${C} .efflab`).first(), labName = await lab.getAttribute("data-m");
     await lab.click(); await away();
@@ -508,7 +465,6 @@ try {
     u = await ui();
     if (u.hl || u.latch || (await lab.getAttribute("aria-pressed")) !== "false") bad("a second label click does not release the latch");
 
-    // comparison settings: linear axis, frontier, labels off, one effort level hidden
     const title = () => page.locator(`${C} .axtitle`).first().textContent();
     if (!/log scale$/.test(await title())) bad("the default axis title does not say log scale");
     if (await page.locator(`${C} .efffront`).count()) bad("a frontier is drawn while Pareto is off");
@@ -527,7 +483,6 @@ try {
     if (n1 !== iso.n - lvl.n) bad(`hiding ${lvl.e} left ${n1} points, expected ${iso.n - lvl.n}`);
     await page.evaluate(() => { state.cmp = { linear: false, pareto: false, labels: true, hideEff: new Set() }; renderEffLines(); });
 
-    // many models: the count of unlabelled lines is stated and each one is listed
     await page.evaluate(() => effChange(effCands().map(m => m.name)));
     const many = await page.evaluate(c => ({ lines: document.querySelectorAll(c + " .effg").length, labs: document.querySelectorAll(c + " .efflab").length,
       note: (document.querySelector(c + " .effmoren") || {}).textContent || "", listed: document.querySelectorAll(c + " .effmore button").length,
@@ -537,7 +492,6 @@ try {
     else if (+(many.note.match(/^\+(\d+) /) || [])[1] !== miss || many.listed !== miss) bad(`${miss} lines have no label but the chart says "${many.note}" and lists ${many.listed}`);
     if (many.gap < 17.9) bad(`labels are ${many.gap.toFixed(1)} apart, closer than the minimum spacing`);
 
-    // crowded points: the pointer gets the nearer of two points whose hit areas overlap, whichever was drawn last
     await toChart();
     const pair = await page.evaluate(c => { const P = effUI.charts[c].P, near = (x, y) => P.reduce((b, p) => Math.hypot(p.px - x, p.py - y) < Math.hypot(b.px - x, b.py - y) ? p : b).i;
       for (const a of P) for (const b of P) { const d = Math.hypot(a.px - b.px, a.py - b.py); if (a.i >= b.i || d < 6 || d > 18) continue;
@@ -554,13 +508,8 @@ try {
     await page.evaluate(() => { effChange(effPreset("default")); state.cmp = window.__cmp; delete window.__cmp; renderEffLines(); });
     await page.setViewportSize(vp);
   }
-  /* ---------- effort-line charts (end) ---------- */
 
   for (const theme of ["dark", "light"]) await page.click(`.themesw button[data-t="${theme}"]`);
-  /* ===== comparison controls + shareable URL: begin =====
-     Sets a non-default comparison on the Charts tab, copies the URL into a fresh page and checks that the tab,
-     the chart section in view, the picks and every control state come back; then checks reset, search keys,
-     tolerance of unknown URL values, and the phone sheet. */
   {
     const fresh = async (u, viewport = { width: 1440, height: 900 }) => {
       const p = await browser.newPage({ viewport });
@@ -569,7 +518,6 @@ try {
       await p.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
       return p;
     };
-    // everything a copied link has to bring back, read from the DOM and the state object
     const snap = p => p.evaluate(() => {
       const bars = document.querySelector(".top").offsetHeight + document.querySelector(".rail").offsetHeight;
       const cards = [...document.querySelectorAll("#p-quad .card[id^='ch-']")].filter(c => c.getClientRects().length);
@@ -591,7 +539,6 @@ try {
     if (def.linear || def.pareto || !def.labels || def.hide) problems.push("comparison defaults are not log scale, no Pareto line, labels on, no level hidden");
     await a.click('#jump a[href="#ch-effcost"]');
 
-    // a non-default comparison: drop a pick, add one by an upper-case search, bulk-add a group, hide a level, linear, Pareto, labels off
     await a.locator("#effpicked .pchip").first().click();
     const extra = await a.evaluate(() => effCands().find(m => !state.effSel.has(m.name)).name);
     await a.fill("#effq", extra.toUpperCase());
@@ -609,7 +556,6 @@ try {
     await a.click('[data-cmp="pareto"]');
     await a.click('[data-cmp="labels"]');
 
-    // a chart section that is not the first; then a control that changes the page height must not rename it
     await a.click('#jump a[href="#ch-efflat"]');
     await a.evaluate(() => effChange([...state.effSel].slice(0, -1)));
     const A = await snap(a);
@@ -617,14 +563,12 @@ try {
       if (!A.search.includes(part)) problems.push(`URL "${A.search}" is missing ${part}`);
     if (A.section !== "ch-efflat") problems.push(`after the jump link the section in view is ${A.section}, not ch-efflat`);
 
-    // round trip into a fresh page, twice, to catch a restore that depends on timing
     const KEYS = ["tab", "panel", "section", "named", "picks", "chips", "hide", "linear", "pareto", "labels", "effort", "scale", "toggles", "count", "search"];
     for (const n of [1, 2]) {
       const b = await fresh(url + A.search);
       await b.waitForTimeout(250);
       same(`URL round trip ${n}`, A, await snap(b), KEYS);
       if (n === 2) {
-        // Reset models restores picks/search only; Reset view restores the display only.
         await b.click('.themesw button[data-t="dark"]');
         const tiers = await b.evaluate(() => [...state.tiers].join(","));
         await b.fill("#effq", "zz");
@@ -649,7 +593,6 @@ try {
         if (await b.inputValue("#effq")) problems.push("reset did not clear the model search");
         if (await b.evaluate(() => document.documentElement.getAttribute("data-theme")) !== "dark") problems.push("reset changed the theme");
         if (await b.evaluate(() => [...state.tiers].join(",")) !== tiers) problems.push("reset changed the Board filters");
-        // "/" focuses the model search from outside a text field; Escape clears and closes it
         await b.evaluate(() => document.activeElement.blur());
         await b.keyboard.press("/");
         if (await b.evaluate(() => document.activeElement.id) !== "effq") problems.push('pressing "/" did not focus the model search');
@@ -661,7 +604,6 @@ try {
       await b.close();
     }
 
-    // unknown ids and values are ignored, and an old-style #ch-… link still lands on its chart
     const known = A.picks.split("|")[0];
     const slugOf = await a.evaluate(n => slug(n), known);
     const c = await fresh(`${url}?tab=nowhere&chart=nope&models=not-a-model,${slugOf}&hide=bogus,${level}&scale=cubic&pareto=maybe&labels=perhaps#ch-efflat`);
@@ -670,7 +612,6 @@ try {
     if (C.picks !== known || C.hide !== level || C.linear || C.pareto || !C.labels) problems.push(`unknown URL values were not ignored: ${JSON.stringify(C)}`);
     await c.close();
 
-    // a default comparison link opens the default picks even for a visitor whose own saved picks differ (page a's storage holds custom picks)
     const own = await a.evaluate(k => localStorage.getItem(k), "fb-effpick");
     if (!own || own === JSON.stringify(def.picks.split("|"))) problems.push("test setup: page a's custom picks were not saved, so the shared-link check proves nothing");
     await a.goto(url + "?tab=charts", { waitUntil: "load" });
@@ -678,7 +619,6 @@ try {
     if (D.picks !== def.picks) problems.push(`?tab=charts opened the visitor's saved picks "${D.picks}" instead of the defaults "${def.picks}"`);
     await a.close();
 
-    // phone: once scrolled only the tab row and a one-line filter bar stay pinned, and the filters open behind one button
     {
       const ph = await fresh(url, { width: 390, height: 844 });
       await ph.evaluate(() => scrollTo(0, 1600)); await ph.waitForTimeout(200);
@@ -688,11 +628,9 @@ try {
       if (await ph.locator("#tierchips").isVisible()) problems.push("phone: the tier chips show before Filters is opened");
       await ph.click("#railtog");
       if (!(await ph.locator("#tierchips").isVisible()) || (await ph.getAttribute("#railtog", "aria-expanded")) !== "true") problems.push("phone: Filters did not open the filter panel");
-      // the compact Board fits the screen with model, Index and plan together; the button brings every column back
       const fit = await ph.evaluate(() => ({ wrap: document.querySelector(".tablewrap").clientWidth, table: document.querySelector("#board").scrollWidth, cols: [...document.querySelectorAll("#board thead th")].filter(t => t.offsetParent).length }));
       if (fit.table > fit.wrap + 1) problems.push(`phone: the compact Board is ${fit.table}px wide in a ${fit.wrap}px frame`);
       if (fit.cols !== 4) problems.push(`phone: the compact Board shows ${fit.cols} columns, expected rank, model, Index and plan`);
-      // an opened row's own tables (the effort levels) keep their headings in the compact view
       const multi = await ph.evaluate(() => Object.keys(EFFORT).find(n => EFFORT[n].length > 1 && document.querySelector(`#board tbody tr[data-m="${n}"]`)));
       if (multi) {
         await ph.locator(`#board tbody tr[data-m="${multi}"] .rowbtn`).click();
@@ -741,19 +679,16 @@ try {
           mark.dispatchEvent(new MouseEvent("mouseenter", { clientX: innerWidth - 2, clientY: 200 }));
           const r = tip.getBoundingClientRect(), clamped = r.left >= 0 && r.right <= innerWidth;
           const shown = tip.classList.contains("on");
-          // Change tabs without moving the pointer off the mark first.
           document.querySelector("#t-src").click();
           return shown && clamped && !tip.classList.contains("on");
         });
         if (!tipResult) problems.push("phone: global chart tooltip did not stay on screen or dismiss on tab switch");
       } else problems.push("phone: no single-card benchmark chart to measure");
       await ph.close();
-      // the comparison sheet groups by attribute on a phone, so neither plan is cut off
       const ps = await fresh(url + "?tab=subscriptions", { width: 390, height: 844 });
       await ps.evaluate(() => { state.subCmp.add("claude-pro"); state.subCmp.add("chatgpt-plus"); renderShort(); sbSheet.show(); });
       const sh = await ps.evaluate(() => { const g = document.querySelector("#sbgrid"); return { grouped: g.classList.contains("bya"), over: g.scrollWidth - g.clientWidth, names: g.querySelectorAll(".gpn").length }; });
       if (!sh.grouped || sh.over > 1 || sh.names < 4) problems.push(`phone: the comparison sheet is not grouped by attribute or overflows: ${JSON.stringify(sh)}`);
-      // the folded limits and sources are reachable from the keyboard inside the sheet's focus trap
       let reached = false;
       for (let i = 0; i < 12 && !reached; i++) { await ps.keyboard.press("Tab"); reached = await ps.evaluate(() => document.activeElement?.tagName === "SUMMARY"); }
       if (!reached) problems.push("phone: Tab never reaches 'Limits, overage and sources' in the comparison sheet");
@@ -785,7 +720,6 @@ try {
       await ps.close();
     }
 
-    // phone: the controls live in a full-screen sheet behind a "Models N" button
     const m = await fresh(url + "?tab=charts&chart=effcost", { width: 390, height: 844 });
     if (await m.locator("#cmp").isVisible()) problems.push("phone: comparison controls are inline instead of in the sheet");
     const n0 = await m.textContent("#ch-effcost .cmpopen .cmpn");
@@ -805,7 +739,6 @@ try {
     if (!(await m.locator("#cmp .pickadd > #efflist[hidden]").count())) problems.push("phone: closing comparison did not restore the model list to the search");
     if (+M.count !== +n0 + 1 || await m.textContent("#ch-effcost .cmpopen .cmpn") !== String(+n0 + 1)) problems.push("phone: the Models count did not follow a pick made in the sheet");
     if (M.named !== "effcost" || M.section !== "ch-effcost") problems.push(`phone: after the sheet the section is ${M.named} / ${M.section}, not effcost`);
-    // phone: a pinned details card pushes the legend and frontier list down rather than covering them
     for (const pareto of [false, true]) {
       const lay = await m.evaluate(on => {
         state.cmp.pareto = on; renderEffLines();
@@ -818,22 +751,18 @@ try {
       if (!lay.after.length) problems.push(`phone: no legend under the chart to check (pareto ${pareto})`);
       if (lay.after.length) for (const e of lay.after) if (e.top < lay.bottom - 0.5) problems.push(`phone: pinned card (bottom ${lay.bottom}) covers .${e.cls} (top ${e.top}), pareto ${pareto}`);
     }
-    // pressed buttons keep legible text on hover (not overwritten by :not(:disabled):hover specificity)
     for (const sel of ['#tierchips .chip[aria-pressed="true"]', '#lens button[aria-pressed="true"]', '.themesw button[aria-pressed="true"]']) {
       const el = page.locator(sel).first();
       await el.hover();
       const same = await el.evaluate(e => { const s = getComputedStyle(e); return s.color === s.backgroundColor; });
       if (same) problems.push(`hovering pressed control ${sel} turns its text invisible against its background`);
     }
-    // narrow phone (360px): brand and theme switcher share row 1
     await m.setViewportSize({ width: 360, height: 800 });
     const row1 = await m.evaluate(() => Math.abs(document.querySelector(".brand").getBoundingClientRect().top - document.querySelector(".themesw").getBoundingClientRect().top));
     if (row1 > 12) problems.push(`360px phone: theme switcher wrapped onto a second row (${Math.round(row1)}px below brand)`);
     await m.close();
   }
-  /* ===== comparison controls + shareable URL: end ===== */
 
-  /* ===== single-chart workspace, native PNG and visual regressions ===== */
   {
     const p = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     p.on("pageerror", e => problems.push(`chart workspace pageerror: ${e.message}`));
@@ -867,7 +796,6 @@ try {
     if (await p.locator('#ch-ctx .legend i').count()!==2 || !(await p.locator('#ch-ctx .legend').textContent()).includes('Grouped: open weights')) bad('missing ownership key for grouped context bars');
     await p.click('#chart-tab-efflevel');
     if (!(await p.evaluate(()=>{state.effLv="max";renderCharts(MODELS.filter(m=>m.name==="Gemini 4 Neon"));return state.effLv!=="max"&&document.querySelector("#viewmodels").textContent.includes("Gemini 4 Neon");}))) bad("same-effort sidebar failed to follow available-level fallback");
-    // Every chart under both themes: exactly one visible panel, only dashed horizontal gridlines, real decodable opaque PNG.
     for (const theme of ["light", "dark"]) {
       await p.click(`.themesw [data-t="${theme}"]`);
       for (const id of ids) {
@@ -896,7 +824,6 @@ try {
         if (generated.id !== id || generated.type !== "image/png" || generated.size < 3000 || generated.width < 640 || generated.height < 300 || generated.different < 1000 || generated.plotPixels < 200 || generated.bg.join() !== bg.join()) bad(`${theme}/${id}: invalid or blank PNG ${JSON.stringify(generated)}`);
         if (!generated.text.includes("Frontier Board") || !generated.text.includes(ASOF)) bad(`${id}: PNG omitted its snapshot footer`);
       }
-      // Exercise the real download button too, including its filename and signature.
       await p.click('#jump a[href="#ch-effcost"]');
       const [download] = await Promise.all([p.waitForEvent("download"), p.click("#download-chart")]);
       const chunks=[]; for await (const b of await download.createReadStream()) chunks.push(b); const png=Buffer.concat(chunks);
@@ -906,7 +833,6 @@ try {
       await shot(`desktop-effort-${theme}`);
       await p.click('#jump a[href="#ch-index"]'); await shot(`desktop-index-${theme}`);
     }
-    // Colours remain model-specific beyond eight picks, within a shared provider hue, even after reorder/remove/re-add.
     const colours = await p.evaluate(() => {
       const all=effCands().map(m=>m.name); effChange(all); const before=all.map(effColor);
       effChange([...all].reverse()); const reordered=all.map(effColor); effChange(effPreset("default"));
@@ -914,7 +840,6 @@ try {
       return { stable:before.join()===reordered.join(), distinct:groups.every(g=>new Set(g).size===g.length), coloured:before.every(c=>c!=="var(--ink-3)"&&CSS.supports("color",c)) };
     });
     if (!colours.stable || !colours.distinct || !colours.coloured) bad(`model colours are unstable, duplicate or grey: ${JSON.stringify(colours)}`);
-    // A phone exports its HTML numbered model key and the Pareto explanation, not just the SVG marks.
     await p.setViewportSize({ width:390, height:844 });
     await p.waitForTimeout(250);
     for (const theme of ["light", "dark"]) {
@@ -934,7 +859,6 @@ try {
       await p.keyboard.press("Escape");
       if (await p.locator("#cmp").isVisible()) bad("Escape did not close the model sheet");
     }
-    // An empty filtered chart still exports an explanatory image instead of throwing or downloading a different chart.
     await p.evaluate(() => { state.q="no-such-model"; secGo("index"); });
     if (!(await p.locator("#c-index .empty").isVisible())) bad("the empty-chart regression did not produce an empty filtered chart");
     const empty = await p.evaluate(async () => {const r=await chartPNG();return {id:r.id,size:r.blob.size};});

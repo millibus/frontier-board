@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-/* Data-consistency check for the Frontier Board data blocks in index.html.
-   No dependencies. Usage: node scripts/check-data.mjs [path/to/index.html]
-   Exits 1 if any error is found; warnings are printed but do not fail. */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -13,7 +10,6 @@ const html = readFileSync(file, "utf8");
 const errors = [], warnings = [];
 const err = m => errors.push(m), warn = m => warnings.push(m);
 
-/* ---------- load the data blocks ---------- */
 function slice(from, to) {
   const a = html.indexOf(from), b = html.indexOf(to, a);
   if (a < 0 || b < 0) throw new Error(`Could not find ${from} … ${to} in ${file}`);
@@ -31,12 +27,7 @@ const listConst = name => {
 const BENCH_ORDER = listConst("BENCH_ORDER");
 const EFF_ORDER = listConst("EFF_ORDER");
 
-/* ---------- dates ---------- */
 const MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
-// Strict date reader for asof and changelog dates. Accepted forms, and nothing else:
-//   "D Mon YYYY", optionally followed by " · note" (any "D Mon [YYYY]" in the note counts too)
-//   "Mon YYYY" or "Mon–Mon YYYY", read as the last day of the last month named
-// Returns the latest date given, or null if the text doesn't match or names an impossible day.
 const M = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";
 const dayOf = (y, mon, d) => (d >= 1 && d <= new Date(Date.UTC(y, MON[mon] + 1, 0)).getUTCDate()) ? Date.UTC(y, MON[mon], d) : NaN;
 function latestDate(text) {
@@ -53,10 +44,9 @@ function latestDate(text) {
 }
 const relDate = r => /^\d{4}-\d{2}-\d{2}$/.test(r) ? new Date(r + "T00:00:00Z") : null;
 
-/* ---------- BENCH ---------- */
 const GROUPS = ["headline", "speed", "coding", "agentic", "reasoning"];
 const FORMATS = ["pct", "usd2", "usd3", "n0", "n1", "ctx", "min"];
-const NOT_IN_ORDER = ["price", "costTask", "ttft", "arc2cost", "weirdmlCost"]; // secondary columns, shown via charts and detail panels
+const NOT_IN_ORDER = ["price", "costTask", "ttft", "arc2cost", "weirdmlCost"];
 for (const [k, B] of Object.entries(BENCH)) {
   for (const f of ["l", "s", "g", "f", "src", "url", "asof", "d"]) if (B[f] == null || B[f] === "") err(`BENCH.${k}: missing ${f}`);
   if (!GROUPS.includes(B.g)) err(`BENCH.${k}: unknown group "${B.g}"`);
@@ -67,7 +57,6 @@ for (const [k, B] of Object.entries(BENCH)) {
 }
 for (const k of BENCH_ORDER) if (!BENCH[k]) err(`BENCH_ORDER: "${k}" has no BENCH entry`);
 
-/* ---------- MODELS ---------- */
 const names = new Set();
 const byName = {};
 for (const m of MODELS) {
@@ -93,14 +82,12 @@ for (const m of MODELS) {
     const asof = latestDate(BENCH[k].asof), rel = relDate(m.rel);
     if (asof && rel && rel > asof) err(`${at}: model released ${m.rel} but BENCH.${k}.asof is "${BENCH[k].asof}" — bump asof`);
   }
-  // Notes must not quote an Index score the model no longer has.
   const note = m.note || "", aaii = m.s?.aaii?.[0];
   for (const x of note.matchAll(/\b(?:Index(?: score)?(?: of| at)?|(?:scores|measures) it(?: at)?)\s+(\d{1,2})\b(?!\.\d|%)/g)) {
     const n = +x[1];
     if (aaii == null) err(`${id}.note: quotes "${x[0]}" but the model has no aaii score`);
     else if (n !== aaii) err(`${id}.note: quotes "${x[0]}" but aaii is ${aaii}`);
   }
-  // Speed claims that differ from the measured speed, unless the measured figure is also quoted.
   const speed = m.s?.speed?.[0];
   for (const x of note.matchAll(/([\d,]+) tokens per second/g)) {
     const n = +x[1].replace(/,/g, "");
@@ -108,7 +95,6 @@ for (const m of MODELS) {
   }
 }
 
-/* ---------- EFFORT & PRICES ---------- */
 const effortNames = new Set();
 for (const [, name] of slice("const EFFORT =", "const PRICES =").matchAll(/^\s*"([^"]+)":\s*\[/gm)) {
   if (effortNames.has(name)) err(`EFFORT["${name}"]: duplicate model entry`);
@@ -131,10 +117,8 @@ for (const [n, p] of Object.entries(PRICES)) {
   for (const f of ["in", "out"]) if (typeof p[f] !== "number") err(`PRICES["${n}"]: ${f} must be a number`);
 }
 
-/* ---------- isolated AA task snapshot ---------- */
 for (const e of checkAATasks(html)) err(e);
 
-/* ---------- subscriptions: PLAN_FAMILIES & PLANS ---------- */
 const planAsof = latestDate(PLAN_ASOF);
 if (!planAsof) err(`PLAN_ASOF "${PLAN_ASOF}" is unreadable — use "D Mon YYYY"`);
 else if (latestDate(ASOF) && planAsof > latestDate(ASOF)) err(`PLAN_ASOF "${PLAN_ASOF}" is later than ASOF "${ASOF}"`);
@@ -179,7 +163,6 @@ for (const p of PLANS) {
   }
 }
 
-/* ---------- ASOF & CHANGELOG ---------- */
 if (!CHANGELOG.length) err("CHANGELOG is empty");
 else {
   if (CHANGELOG[0].d !== ASOF) err(`ASOF "${ASOF}" ≠ newest CHANGELOG date "${CHANGELOG[0].d}"`);
@@ -199,7 +182,6 @@ else {
 if (!ASOF_NOTE.includes(ASOF)) warn(`ASOF_NOTE does not mention ASOF "${ASOF}"`);
 if (!CAVEATS.every(c => c.length === 2 && c[0] && c[1])) err("CAVEATS: every entry must be [title, text]");
 
-/* ---------- whole-file rules ---------- */
 const BANNED = ["llm-stats", "llmstats", "benchlm", "modelcap", "benchgecko", "neosignal", "localaimaster"];
 for (const b of BANNED) {
   const i = html.toLowerCase().indexOf(b);
@@ -207,7 +189,6 @@ for (const b of BANNED) {
 }
 if (!html.includes("© 2026 millibus. All rights reserved.")) err("Copyright line is missing from the page");
 
-/* ---------- report ---------- */
 const nTuples = MODELS.reduce((a, m) => a + Object.keys(m.s || {}).length, 0);
 for (const w of warnings) console.log("warn  " + w);
 for (const e of errors) console.log("ERROR " + e);

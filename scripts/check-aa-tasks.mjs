@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-/* Validate the isolated AA task snapshot. Pure numeric validation + exact
-   source-extract parity; no network, API keys or inferred missing values. */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
