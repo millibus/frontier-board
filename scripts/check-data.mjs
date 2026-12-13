@@ -76,17 +76,18 @@ for (const m of MODELS) {
     if (t.length === 3 && typeof t[2] !== "string") err(`${at}: note must be a string`);
     if (k === "ctx" && t[1] !== "ven") err(`${at}: context windows come from provider docs and must be "ven"`);
     if (k === "price" && /computed/i.test(t[2] || "") && t[1] !== "ven") err(`${at}: a price the board computed from list prices must be "ven"`);
-    if (["aaii", "costTask"].includes(k) && /v?5\.0\.2/.test(t[2] || "")) err(`${at}: v5.0.2 observation belongs in the separate versioned column`);
-    if (["aaii502", "costTask502"].includes(k) && !/v5\.0\.2/.test(t[2] || "")) err(`${at}: explicit v5.0.2 provenance required`);
-    if (k === "costTask502" && !m.s.aaii502) err(`${at}: requires a version-matched aaii502 observation`);
+    if (["aaii", "costTask"].includes(k) && /v?5\.0\.1/.test(t[2] || "")) err(`${at}: legacy v5.0.1 observation belongs in archived aaii501, not current v5.0.2`);
+    if (["aaii", "costTask"].includes(k) && !/v5\.0\.2/.test(t[2] || "")) err(`${at}: explicit v5.0.2 provenance required`);
+    if (k === "costTask" && !m.s.aaii) err(`${at}: requires a version-matched aaii observation`);
+    if (k === "aaii501" && /v?5\.0\.2/.test(t[2] || "")) err(`${at}: v5.0.2 observation must not enter archived aaii501`);
     const asof = latestDate(BENCH[k].asof), rel = relDate(m.rel);
     if (asof && rel && rel > asof) err(`${at}: model released ${m.rel} but BENCH.${k}.asof is "${BENCH[k].asof}" — bump asof`);
   }
   const note = m.note || "", aaii = m.s?.aaii?.[0];
-  for (const x of note.matchAll(/\b(?:Index(?: score)?(?: of| at)?|(?:scores|measures) it(?: at)?)\s+(\d{1,2})\b(?!\.\d|%)/g)) {
+  for (const x of note.matchAll(/\b(?:Index(?: score)?(?: of| at)?|(?:scores|measures) it(?: at)?)\s+(\d{1,2}(?:\.\d)?)\b(?!\.\d|\d|%)/g)) {
     const n = +x[1];
     if (aaii == null) err(`${id}.note: quotes "${x[0]}" but the model has no aaii score`);
-    else if (n !== aaii) err(`${id}.note: quotes "${x[0]}" but aaii is ${aaii}`);
+    else if (Math.abs(n - aaii) > 1e-9) err(`${id}.note: quotes "${x[0]}" but aaii is ${aaii}`);
   }
   const speed = m.s?.speed?.[0];
   for (const x of note.matchAll(/([\d,]+) tokens per second/g)) {
@@ -103,13 +104,14 @@ for (const [, name] of slice("const EFFORT =", "const PRICES =").matchAll(/^\s*"
 for (const [n, rows] of Object.entries(EFFORT)) {
   const m = byName[n];
   if (!m) { err(`EFFORT["${n}"]: no model with that name`); continue; }
+  if (n === "GPT-6 Luna" && rows.some(r => r[0] === "none")) err(`EFFORT["${n}"]: owner-excluded non-reasoning (none) row must be omitted`);
   rows.forEach((r, i) => {
     if (r.length !== 5) err(`EFFORT["${n}"][${i}]: must be [level, index, cost, tok/s, ttft]`);
     if (rows.length > 1 && !EFF_ORDER.includes(r[0])) err(`EFFORT["${n}"][${i}]: level "${r[0]}" is not in EFF_ORDER`);
   });
   const [, idx, cost, spd] = rows[0];
   if (m.s.aaii && m.s.aaii[0] !== idx) err(`EFFORT["${n}"]: first row index ${idx} ≠ aaii ${m.s.aaii[0]}`);
-  if (m.s.costTask && cost != null && m.s.costTask[0] !== cost) err(`EFFORT["${n}"]: first row cost ${cost} ≠ costTask ${m.s.costTask[0]}`);
+  if ((m.s.costTask?.[0] ?? null) !== (cost ?? null)) err(`EFFORT["${n}"]: first row cost ${cost} ≠ costTask ${m.s.costTask?.[0] ?? null}`);
   if (m.s.speed && spd != null && m.s.speed[0] !== spd) warn(`EFFORT["${n}"]: first row speed ${spd} ≠ speed ${m.s.speed[0]}`);
 }
 for (const [n, p] of Object.entries(PRICES)) {

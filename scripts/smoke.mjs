@@ -97,11 +97,17 @@ try {
       const prices = [...holder.querySelectorAll(".dline .v")].map(e => e.textContent);
       if (prices.join("|") !== "$0.00|$0.00|—") bad.push(`Command A+ input/output/cache: ${prices.join("|")}`);
       const ling = byName["Ling-3.2-air"];
-      if (!ling || listPrice(ling) || ["price", "costTask", "costTask502", "speed", "ttft"].some(k => val(ling, k) != null)) bad.push("Ling has manufactured price, cost or performance");
-      for (const n of ["ERNIE 5.5 Flash Preview", "Ling-3.2-air"]) {
-        const m = byName[n];
-        if (!m || val(m, "aaii502") == null || val(m, "aaii") != null || val(m, "costTask") != null || EFFORT[n] || effRowsAll(m).length || effCands().includes(m)) bad.push(`${n} lost separate v5.0.2 capability or leaked into v5.0.1 effort comparisons`);
+      if (!ling || listPrice(ling) || ["price", "costTask", "speed", "ttft"].some(k => val(ling, k) != null)) bad.push("Ling has manufactured price, cost or performance");
+      if (!ling || val(ling, "aaii") !== 23.4 || val(ling, "aaii501") != null || EFFORT["Ling-3.2-air"] || effCands().includes(ling)) bad.push("Ling-3.2-air v5.0.2 or effort boundary broke");
+      const ernie = byName["ERNIE 5.5 Flash Preview"];
+      if (!ernie || val(ernie, "aaii") !== 31.3 || val(ernie, "costTask") !== 1.14 || val(ernie, "aaii501") != null || !EFFORT["ERNIE 5.5 Flash Preview"]) bad.push("ERNIE 5.5 Flash Preview did not join unified v5.0.2 cohort");
+      const astra = byName["GPT-6.3 Astra"];
+      if (!astra || val(astra, "aaii") !== 64 || val(astra, "costTask") !== 6.13 || val(astra, "aaii501") != null || (EFFORT["GPT-6.3 Astra"] || []).length !== 6 || !effPreset("default").includes("GPT-6.3 Astra")) bad.push("GPT-6.3 Astra missing from unified v5.0.2 cohort or default effort picks");
+      for (const pid of ["chatgpt-plus", "chatgpt-pro100", "chatgpt-pro200", "chatgpt-pro500"]) {
+        const b = planBest(PLANS.find(p => p.id === pid));
+        if (!b || b.m.name !== "GPT-6.3 Astra" || b.r.aaii !== 64) bad.push(`${pid} did not reach GPT-6.3 Astra at 64`);
       }
+      if (BENCH.aaii502 || BENCH.costTask502 || !BENCH.aaii501?.arch) bad.push("v5.0.1 archive / v5.0.2 unified benchmark metadata is wrong");
     } finally { Object.assign(state, saved); render(); }
     return bad;
   });
@@ -195,16 +201,28 @@ try {
   if (!(await page.locator("#planlist .srccard").count())) problems.push("Sources tab rendered no subscription plan sources");
   const versionCharts = await page.evaluate(() => {
     const saved = new Set(state.tiers);
+    const arch = document.querySelector("#benchhost .archive");
+    const wasOpen = arch?.open;
     try {
       state.tiers.add("archive"); renderBench(MODELS.filter(passes));
+      const nextArch = document.querySelector("#benchhost .archive");
+      if (nextArch && !nextArch.open) { nextArch.open = true; nextArch.dispatchEvent(new Event("toggle")); }
       const names = k => [...document.querySelectorAll(`#benchhost [data-bench-bars="${k}"] rect[role="img"]`)].map(e => e.getAttribute("aria-label"));
-      return { capability: names("aaii502"), cost: names("costTask502"), old: names("aaii") };
-    } finally { state.tiers = saved; renderBench(MODELS.filter(passes)); }
+      return { current: names("aaii"), archived501: names("aaii501") };
+    } finally {
+      state.tiers = saved;
+      renderBench(MODELS.filter(passes));
+      const curArch = document.querySelector("#benchhost .archive");
+      if (curArch) curArch.open = !!wasOpen;
+    }
   });
-  for (const [name, score] of [["GPT-6.3 Astra", "64"], ["ERNIE 5.5 Flash Preview", "31.3"], ["Ling-3.2-air", "23.4"]]) {
-    if (!versionCharts.capability.some(s => s.startsWith(`${name}, ${score}, Independently run`)) || versionCharts.old.some(s => s.startsWith(name + ","))) problems.push(`${name} is not isolated in the v5.0.2 capability chart`);
+  for (const [name, score] of [["Claude Fable 5.2", "64.8"], ["GPT-6.3 Astra", "64"], ["Gemini 4 Neon", "61.5"], ["GPT-6.2 Sol", "57.3"]]) {
+    if (!versionCharts.current.some(s => s.startsWith(`${name}, ${score}, Independently run`))) problems.push(`${name} is missing from the unified v5.0.2 Index chart`);
   }
-  if (!versionCharts.cost.some(s => s.startsWith("ERNIE 5.5 Flash Preview, $1.14,")) || versionCharts.cost.some(s => s.startsWith("Ling-3.2-air,"))) problems.push("v5.0.2 task-cost chart lost ERNIE or manufactured Ling cost");
+  if (!versionCharts.archived501.some(s => s.startsWith("Claude Fable 5.2, 65, Independently run"))) problems.push("archived v5.0.1 chart lost Claude Fable 5.2");
+  for (const name of ["GPT-6.3 Astra", "MiniMax M4", "ERNIE 5.5 Flash Preview", "Ling-3.2-air"]) {
+    if (versionCharts.archived501.some(s => s.startsWith(name + ","))) problems.push(`${name} leaked into archived v5.0.1 chart`);
+  }
   const sourceCount = await page.evaluate(() => Object.keys(BENCH).length);
   if ((await page.locator("#srclist .srccard").count()) !== sourceCount) problems.push(`Sources does not list all ${sourceCount} benchmarks`);
 
