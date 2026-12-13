@@ -194,10 +194,14 @@ try {
   if (!(await page.locator("#caveats .srccard").count())) problems.push("Sources tab rendered no caveats");
   if (!(await page.locator("#planlist .srccard").count())) problems.push("Sources tab rendered no subscription plan sources");
   const versionCharts = await page.evaluate(() => {
-    const names = k => [...document.querySelectorAll(`#benchhost [data-bench-bars="${k}"] rect[role="img"]`)].map(e => e.getAttribute("aria-label"));
-    return { capability: names("aaii502"), cost: names("costTask502"), old: names("aaii") };
+    const saved = new Set(state.tiers);
+    try {
+      state.tiers.add("archive"); renderBench(MODELS.filter(passes));
+      const names = k => [...document.querySelectorAll(`#benchhost [data-bench-bars="${k}"] rect[role="img"]`)].map(e => e.getAttribute("aria-label"));
+      return { capability: names("aaii502"), cost: names("costTask502"), old: names("aaii") };
+    } finally { state.tiers = saved; renderBench(MODELS.filter(passes)); }
   });
-  for (const [name, score] of [["ERNIE 5.5 Flash Preview", "31.3"], ["Ling-3.2-air", "23.4"]]) {
+  for (const [name, score] of [["GPT-6.3 Astra", "64"], ["ERNIE 5.5 Flash Preview", "31.3"], ["Ling-3.2-air", "23.4"]]) {
     if (!versionCharts.capability.some(s => s.startsWith(`${name}, ${score}, Independently run`)) || versionCharts.old.some(s => s.startsWith(name + ","))) problems.push(`${name} is not isolated in the v5.0.2 capability chart`);
   }
   if (!versionCharts.cost.some(s => s.startsWith("ERNIE 5.5 Flash Preview, $1.14,")) || versionCharts.cost.some(s => s.startsWith("Ling-3.2-air,"))) problems.push("v5.0.2 task-cost chart lost ERNIE or manufactured Ling cost");
