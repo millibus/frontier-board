@@ -17,8 +17,8 @@ function slice(from, to) {
 }
 const dataJs = slice("const ASOF", "/* ============================== rendering");
 const cavJs = slice("const CAVEATS=", "function renderSources");
-const D = vm.runInNewContext(`(function(){${dataJs}\n${cavJs}\nreturn {ASOF,ASOF_NOTE,BENCH,MODELS,EFFORT,PRICES,CHANGELOG,CAVEATS,PLAN_ASOF,PLAN_FAMILIES,PLANS};})()`);
-const { ASOF, ASOF_NOTE, BENCH, MODELS, EFFORT, PRICES, CHANGELOG, CAVEATS, PLAN_ASOF, PLAN_FAMILIES, PLANS } = D;
+const D = vm.runInNewContext(`(function(){${dataJs}\n${cavJs}\nreturn {ASOF,ASOF_NOTE,BENCH,MODELS,EFFORT,PRICES,CHANGELOG,CAVEATS,PLAN_ASOF,PLAN_BASE_READ,PLAN_READ,PLAN_FAMILIES,PLANS};})()`);
+const { ASOF, ASOF_NOTE, BENCH, MODELS, EFFORT, PRICES, CHANGELOG, CAVEATS, PLAN_ASOF, PLAN_BASE_READ, PLAN_READ, PLAN_FAMILIES, PLANS } = D;
 const listConst = name => {
   const m = html.match(new RegExp(`const ${name}=\\[([\\s\\S]*?)\\];`));
   if (!m) throw new Error(`Could not find ${name}`);
@@ -94,6 +94,18 @@ for (const m of MODELS) {
     const n = +x[1].replace(/,/g, "");
     if (speed != null && n !== speed && !note.includes(String(speed))) warn(`${id}.note: says ${x[0]} but speed is ${speed}`);
   }
+  const webdev = m.s?.webdev?.[0];
+  for (const x of note.matchAll(/(?:\b(\d{4}) on (?:Arena )?WebDev\b|\b(?:Arena )?WebDev(?: Arena)?(?: rates it| gives| is| at| has [^.;]*? at)? (\d{4})\b)/g)) {
+    const n = +(x[1] || x[2]);
+    if (webdev == null) err(`${id}.note: quotes "${x[0]}" but the model has no webdev score`);
+    else if (n !== webdev) err(`${id}.note: quotes "${x[0]}" but webdev is ${webdev}`);
+  }
+  const tauNote = m.s?.tau2air?.[2] || "";
+  const tauUrlDate = tauNote.match(/benchmark-leaderboard\/(\d{4}-\d{2}-\d{2})\.json/);
+  const tauAsof = latestDate(BENCH.tau2air?.asof);
+  if (tauUrlDate && tauAsof && new Date(tauUrlDate[1] + "T00:00:00Z") > tauAsof) {
+    err(`${id}.s.tau2air: export URL date ${tauUrlDate[1]} is later than BENCH.tau2air.asof "${BENCH.tau2air.asof}"`);
+  }
 }
 
 const effortNames = new Set();
@@ -124,6 +136,15 @@ for (const e of checkAATasks(html)) err(e);
 const planAsof = latestDate(PLAN_ASOF);
 if (!planAsof) err(`PLAN_ASOF "${PLAN_ASOF}" is unreadable — use "D Mon YYYY"`);
 else if (latestDate(ASOF) && planAsof > latestDate(ASOF)) err(`PLAN_ASOF "${PLAN_ASOF}" is later than ASOF "${ASOF}"`);
+const planBaseRead = latestDate(PLAN_BASE_READ);
+if (!planBaseRead) err(`PLAN_BASE_READ "${PLAN_BASE_READ}" is unreadable — use "D Mon YYYY"`);
+else if (planAsof && planBaseRead > planAsof) err(`PLAN_BASE_READ "${PLAN_BASE_READ}" is later than PLAN_ASOF "${PLAN_ASOF}"`);
+for (const [f, d] of Object.entries(PLAN_READ || {})) {
+  if (!PLAN_FAMILIES[f]) err(`PLAN_READ.${f}: unknown plan family`);
+  const rd = latestDate(d);
+  if (!rd) err(`PLAN_READ.${f} "${d}" is unreadable — use "D Mon YYYY"`);
+  else if (planAsof && rd > planAsof) err(`PLAN_READ.${f} "${d}" is later than PLAN_ASOF "${PLAN_ASOF}"`);
+}
 for (const [f, F] of Object.entries(PLAN_FAMILIES)) {
   const id = `PLAN_FAMILIES.${f}`;
   for (const k of ["vendor", "l", "url", "surf", "burn", "over"]) if (typeof F[k] !== "string" || !F[k]) err(`${id}: missing ${k}`);
