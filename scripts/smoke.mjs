@@ -48,14 +48,29 @@ try {
 
   if (!(await page.evaluate(() => document.doctype?.name === "html" && document.compatMode === "CSS1Compat"))) problems.push("the page does not use HTML standards mode");
   if (!(await page.locator('html[lang="en"] head > style').count()) || !(await page.locator("h1").count())) problems.push("the HTML shell lacks English language, head styles, or a main heading");
-  const tabs = page.locator(".tabs[role=tablist] [role=tab]");
-  const wired = await tabs.evaluateAll(ts => ts.length === 5 && ts.every(t => {
-    const panel = document.getElementById(t.getAttribute("aria-controls"));
-    return panel?.getAttribute("role") === "tabpanel" && panel.getAttribute("aria-labelledby") === t.id;
-  }));
-  if (!wired) problems.push("the five tabs are not wired to their labelled panels");
+  const tabs = page.locator(".tabs[role=tablist] .tab:visible");
+  const expectedTabs = [
+    ["t-board", "Overview"],
+    ["t-quad", "Compare"],
+    ["t-subs", "Subscriptions"],
+    ["t-bench", "Benchmarks"]
+  ];
+  const tabCheck = await tabs.evaluateAll((ts, exp) => ({
+    count: ts.length,
+    items: ts.map(t => [t.id, t.innerText.trim()]),
+    wired: ts.length === exp.length && ts.every((t, i) => {
+      const panel = document.getElementById(t.getAttribute("aria-controls"));
+      return t.getAttribute("role") === "tab"
+        && t.id === exp[i][0]
+        && t.innerText.trim() === exp[i][1]
+        && panel?.getAttribute("role") === "tabpanel"
+        && panel.getAttribute("aria-labelledby") === t.id;
+    })
+  }), expectedTabs);
+  if (!tabCheck.wired) problems.push(`primary tabs do not match four-view contract: ${JSON.stringify(tabCheck.items)}`);
+  if (await page.locator("#t-src:visible").count()) problems.push("Sources still appears as a visible primary tab (#t-src)");
   await page.locator("#t-board").focus();
-  for (const [key, id] of [["ArrowRight", "subs"], ["Home", "board"]]) {
+  for (const [key, id] of [["ArrowRight", "quad"], ["End", "bench"], ["Home", "board"]]) {
     await page.keyboard.press(key);
     const active = await page.evaluate(id => {
       const t = document.getElementById("t-" + id);
@@ -66,9 +81,42 @@ try {
     }, id);
     if (!active) problems.push(`${key} did not activate and focus the ${id} tab`);
   }
+  const EXPECTED_CHARTS = ["index", "effort", "effcost", "efflat", "efflevel", "price", "speedq", "speed", "ttft", "blend", "ctx", "ppp", "tasktokens", "tasktime", "tasktotal"];
+  const API_CHARTS = ["price", "blend", "ppp", "tasktotal"];
+  let missingChartSelectLogged = false;
+  const selectChart = async (p, id) => {
+    const sel = p.locator("#chartselect");
+    if (!(await sel.count())) {
+      if (!missingChartSelectLogged) { problems.push("Compare view is missing native grouped chart selector #chartselect"); missingChartSelectLogged = true; }
+      return false;
+    }
+    await p.selectOption("#chartselect", id);
+    return true;
+  };
 
   const rows = await page.locator("#board tbody tr[data-m]").count();
   if (!rows) problems.push("Board table has no rows");
+  {
+    const name = "Qwen4 35B A3B", row = `#board tbody tr[data-m="${name}"]`;
+    if (!(await page.locator(row).isVisible())) problems.push(`${name} is missing from the default Board`);
+    const aged = await browser.newPage();
+    try {
+      // Eliminate the release, Index and subscription exemptions without changing the real data.
+      const fixture = html.replace("const ARCHIVE=", `{
+        const name=${JSON.stringify(name)}, model=MODELS.find(m=>m.name===name);
+        model.rel="2000-01-01";
+        delete model.s.aaii;
+        PLANS.forEach(p=>delete p.models[name]);
+      }\nconst ARCHIVE=`);
+      await aged.route(url, route => route.fulfill({ contentType: "text/html; charset=utf-8", body: fixture }));
+      await aged.goto(url, { waitUntil: "load" });
+      const kept = await aged.evaluate(n => {
+        const m = byName[n];
+        return m?.rel === "2000-01-01" && val(m, "aaii") == null && !PLANS.some(p => Object.hasOwn(p.models, n)) && !ARCHIVE.has(n);
+      }, name);
+      if (!kept || !(await aged.locator(row).isVisible())) problems.push(`${name} is not kept on the default Board by its pin alone`);
+    } finally { await aged.close(); }
+  }
   const asof = await page.textContent("#asof"), nm = await page.textContent("#nmodels");
   if (asof !== ASOF) problems.push(`header ASOF "${asof}" ≠ "${ASOF}"`);
   if (+nm !== nModels) problems.push(`header model count ${nm} ≠ ${nModels}`);
@@ -113,6 +161,38 @@ try {
   });
   problems.push(...numeric.map(m => "numeric/version regression: " + m));
   const boardNames = () => page.locator("#board tbody tr[data-m]").evaluateAll(rs => rs.map(r => r.dataset.m));
+  {
+    const bad = m => problems.push("Board comparison: " + m);
+    const picks = page.locator("#comparison .comparemodel"), boxes = page.locator("#board .comparecheck");
+    const names = await boardNames();
+    if ((await picks.allTextContents()).join() !== names.slice(0, 5).join()) bad("default graph does not follow rankings");
+    await page.selectOption("#comparelimit", "3");
+    if (await picks.count() !== 3 || await page.locator("#comparison .meter:visible").count() !== 9) bad("Top 3 did not show three metrics per model");
+    await boxes.first().press("Space");
+    await page.fill("#q", names[1]);
+    await page.locator(`#board tr[data-m="${names[1]}"] .comparecheck`).check();
+    const selected = await page.locator("#comparison [data-remove]").evaluateAll(bs => bs.map(b => b.dataset.remove));
+    if (selected.join() !== names.slice(0, 2).join() || await page.locator("#board .det").count()) bad("search lost a selection or checking a model opened its details");
+    await page.selectOption('#comparison [data-metric="0"]', "ctx");
+    const correct = await page.locator("#comparison .compareline:not(.metrichead)").evaluateAll(lines => lines.every(line => {
+      const m = byName[line.querySelector("button").dataset.remove], bar = line.querySelector(".meter"), v = val(m, "ctx");
+      return bar.textContent === fmt(v, "ctx") && (v == null ? !bar.querySelector("i") : !!bar.querySelector(".q.ven"));
+    }));
+    if (!correct) bad("context values or vendor markers do not match model data");
+    await page.click("#comparetog");
+    if (await page.isVisible("#comparison")) bad("collapse did not hide the graph");
+    await page.click("#jumpcompare");
+    await page.locator("#comparison [data-remove]").first().click();
+    if (await picks.count() !== 1) bad("remove did not update the comparison");
+    await page.click("#clearcompare");
+    await page.fill("#q", "");
+    if (await picks.count() !== 3 || await page.locator(".comparecheck:checked").count()) bad("clear did not restore Top 3");
+    await page.selectOption('#comparison [data-metric="0"]', "aaii");
+    await page.selectOption("#comparelimit", "5");
+    await page.click("#picktog");
+    if (!(await page.locator("#picks .pick").first().isVisible())) bad("Top picks did not expand");
+    await page.click("#picktog");
+  }
   await page.fill("#q", "OpenAI");
   const openai = await boardNames();
   await page.fill("#q", "OpenAI ");
@@ -167,62 +247,116 @@ try {
   }
   {
     await page.click('.tab[data-p="bench"]');
+    if (await page.locator("#heatmap").isVisible()) {
+      const hrows = await page.locator("#heatmap tbody tr").count();
+      const hcols = await page.locator("#heatmap thead th").count();
+      if (!hrows || hcols < 2) problems.push(`Benchmarks #heatmap is incomplete (${hrows} rows, ${hcols} columns)`);
+      await page.click('[data-hm-group="all"]');
+      const heatErrors = await page.evaluate(() => {
+        const errors = [], rows = filtered(), table = document.querySelector("#hm-table");
+        const keys = [...table.querySelectorAll("th.hm-b")].map(th => th.dataset.k);
+        if (keys.length !== new Set(keys).size || rows.length !== table.tBodies[0].rows.length) errors.push("duplicate columns or missing rows");
+        for (const k of keys) {
+          const values = rows.map(m => m.s[k]?.[0]).filter(v => v != null);
+          const min = Math.min(...values), max = Math.max(...values);
+          for (const td of table.querySelectorAll(`td[data-k="${k}"]`)) {
+            const sc = byName[td.parentElement.dataset.m].s[k];
+            if (!sc) {
+              if (td.textContent !== "—" || td.hasAttribute("data-raw")) errors.push(`${k}: missing value`);
+              continue;
+            }
+            const [v, q] = sc, ratio = min === max ? .5 : (BENCH[k].hi ? v - min : max - v) / (max - min);
+            if (+td.dataset.raw !== v || td.dataset.q !== q || td.dataset.heat !== ratio.toFixed(3)) errors.push(`${k}: measurement, provenance or direction`);
+          }
+        }
+        return [...new Set(errors)];
+      });
+      if (heatErrors.length) problems.push(`Heatmap: ${heatErrors.join(", ")}`);
+      await page.click('[data-hm-group="headline"]');
+      await page.click('[data-hm-sort="ttft"]');
+      const times = await page.locator('td.hm-c[data-k="ttft"]').evaluateAll(cells => cells.map(c => c.hasAttribute("data-raw") ? +c.dataset.raw : Infinity));
+      if (!times.length || times.some((t, i) => i && times[i - 1] > t)) problems.push("Heatmap latency must sort lowest first with gaps last");
+      await page.locator("#heatmap td[tabindex='0']").focus();
+      await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowDown");
+      if (!(await page.evaluate(() => document.activeElement.cellIndex === 2 && document.activeElement.parentElement.sectionRowIndex === 1))) problems.push("Heatmap arrow navigation failed");
+      await page.click('[data-bench-rank="ttft"]');
+      if (!(await page.locator("#bench-card-ttft:focus svg").isVisible())) problems.push("Heatmap did not open and focus the latency ranking");
+      if (await page.locator("#benchranks .card:visible").count() !== 1 || await page.isVisible("#coverage")) problems.push("Heatmap drill-down did not isolate one ranking");
+      await page.click("#heatview"); await page.click('[data-hm-group="key"]');
+    } else problems.push("Benchmarks did not show #heatmap by default");
+    if (await page.locator("#rankview").count()) {
+      await page.click("#rankview");
+      if (await page.locator("#heatmap").isVisible()) problems.push("#rankview did not hide #heatmap");
+    } else problems.push("Benchmarks has no #rankview button");
+    if (!(await page.locator("#benchhost .card").count())) problems.push("Benchmarks rankings rendered no cards");
+    if (!(await page.locator('#benchhost [data-bench-bars="aaii"] svg').first().isVisible())) problems.push("Benchmarks rankings did not show the Index bar chart");
     await page.locator("#benchhost .covbtn").first().focus(); await page.keyboard.press("Enter");
     if (!(await page.locator("#benchhost .covdet li").count())) problems.push("Enter on a coverage-grid model listed no scores");
     if (!(await page.evaluate(() => document.activeElement?.classList.contains("covbtn")))) problems.push("focus left the coverage-grid model after opening it");
     await page.keyboard.press("Enter");
+    const versionCharts = await page.evaluate(() => {
+      const saved = new Set(state.tiers);
+      const arch = document.querySelector("#benchhost .archive");
+      const wasOpen = arch?.open;
+      try {
+        state.tiers.add("archive"); renderBench(MODELS.filter(passes));
+        if (!document.querySelector('#benchhost [data-bench-bars="aaii"]') && document.querySelector("#rankview")) document.querySelector("#rankview").click();
+        const nextArch = document.querySelector("#benchhost .archive");
+        if (nextArch && !nextArch.open) { nextArch.open = true; nextArch.dispatchEvent(new Event("toggle")); }
+        const names = k => [...document.querySelectorAll(`#benchhost [data-bench-bars="${k}"] rect[role="img"]`)].map(e => e.getAttribute("aria-label"));
+        return { current: names("aaii"), archived501: names("aaii501") };
+      } finally {
+        state.tiers = saved;
+        renderBench(MODELS.filter(passes));
+        const curArch = document.querySelector("#benchhost .archive");
+        if (curArch) curArch.open = !!wasOpen;
+      }
+    });
+    for (const [name, score] of [["Claude Fable 5.2", "64.8"], ["GPT-6.3 Astra", "64"], ["Gemini 4 Neon", "61.5"], ["GPT-6.2 Sol", "57.3"]]) {
+      if (!versionCharts.current.some(s => s.startsWith(`${name}, ${score}, Independently run`))) problems.push(`${name} is missing from the unified v5.0.2 Index chart`);
+    }
+    if (!versionCharts.archived501.some(s => s.startsWith("Claude Fable 5.2, 65, Independently run"))) problems.push("archived v5.0.1 chart lost Claude Fable 5.2");
+    for (const name of ["GPT-6.3 Astra", "MiniMax M4", "ERNIE 5.5 Flash Preview", "Ling-3.2-air"]) {
+      if (versionCharts.archived501.some(s => s.startsWith(name + ","))) problems.push(`${name} leaked into archived v5.0.1 chart`);
+    }
+    if (await page.locator("#heatview").count()) {
+      await page.locator("#heatview").focus(); await page.keyboard.press("Enter");
+      if (!(await page.locator("#heatmap").isVisible())) problems.push("#heatview did not return to #heatmap");
+      if (await page.locator('#benchhost [data-bench-bars="aaii"]').first().isVisible()) problems.push("#heatview left rankings visible");
+    } else problems.push("Benchmarks has no #heatview button");
     await page.click('.tab[data-p="board"]');
   }
   {
     await page.evaluate(() => scrollTo(0, 2500));
     await page.click('.tab[data-p="subs"]');
     if (await page.locator("#q").isVisible()) problems.push("the model search shows on the Subscriptions tab, where it filters nothing");
-    if (!(await page.locator("#minechip").isVisible())) problems.push("Pick my plans is hidden on the Subscriptions tab");
+    if (!(await page.locator("#sbpickb").isVisible()) || await page.locator(".rail").isVisible()) problems.push("Subscriptions must show My plans without the Board filter bar");
     const top = await page.evaluate(() => document.querySelector("#p-subs").getBoundingClientRect().top);
     if (top < 0) problems.push(`the Subscriptions tab opened ${Math.round(-top)}px below its top`);
-    await page.click('.tab[data-p="src"]');
-    if (await page.locator(".rail").isVisible()) problems.push("the filter bar shows on the Sources tab");
-    for (const id of ["caveats-h", "srclist-h", "planlist-h"]) if (!(await page.locator(`.jumps a[href="#${id}"]`).count()) || !(await page.locator(`#${id}`).count())) problems.push(`Sources has no working jump link to #${id}`);
+    await page.click("#foot-src");
+    if (!(await page.locator("#p-src.on").isVisible())) problems.push("#foot-src did not open the Sources view");
+    if (await page.locator(".rail").isVisible()) problems.push("the filter bar shows on the Sources view");
+    for (const id of ["srclist-h", "planlist-h"]) if (!(await page.locator(`.jumps a[href="#${id}"]`).count()) || !(await page.locator(`#${id}`).count())) problems.push(`Sources has no working jump link to #${id}`);
+    const srcDeep = await browser.newPage();
+    try {
+      await srcDeep.goto(url + "?tab=sources", { waitUntil: "load" });
+      if (!(await srcDeep.locator("#p-src.on").isVisible()) || await srcDeep.locator(".rail").isVisible()) problems.push("?tab=sources did not open Sources cleanly");
+    } finally { await srcDeep.close(); }
     await page.click('.tab[data-p="board"]');
-    if (!(await page.locator("#q").isVisible())) problems.push("the model search did not come back on the Board");
+    if (!(await page.locator("#q").isVisible())) problems.push("the model search did not come back on Overview");
   }
 
   await page.locator("#board tbody tr[data-m]").first().click();
   if (!(await page.locator("#board .detbox").count())) problems.push("clicking a row did not open its detail panel");
 
-  for (const t of ["subs", "quad", "bench", "src", "board"]) {
+  for (const t of ["quad", "subs", "bench", "board"]) {
     await page.click(`.tab[data-p="${t}"]`);
     const on = await page.locator(`#p-${t}.on`).count();
     if (!on) problems.push(`tab ${t} did not open`);
   }
-  if (!(await page.locator("#c-index svg").count())) problems.push("Charts tab rendered no Intelligence Index chart");
-  if (!(await page.locator("#benchhost .card").count())) problems.push("Benchmarks tab rendered no cards");
-  if (!(await page.locator("#caveats .srccard").count())) problems.push("Sources tab rendered no caveats");
-  if (!(await page.locator("#planlist .srccard").count())) problems.push("Sources tab rendered no subscription plan sources");
-  const versionCharts = await page.evaluate(() => {
-    const saved = new Set(state.tiers);
-    const arch = document.querySelector("#benchhost .archive");
-    const wasOpen = arch?.open;
-    try {
-      state.tiers.add("archive"); renderBench(MODELS.filter(passes));
-      const nextArch = document.querySelector("#benchhost .archive");
-      if (nextArch && !nextArch.open) { nextArch.open = true; nextArch.dispatchEvent(new Event("toggle")); }
-      const names = k => [...document.querySelectorAll(`#benchhost [data-bench-bars="${k}"] rect[role="img"]`)].map(e => e.getAttribute("aria-label"));
-      return { current: names("aaii"), archived501: names("aaii501") };
-    } finally {
-      state.tiers = saved;
-      renderBench(MODELS.filter(passes));
-      const curArch = document.querySelector("#benchhost .archive");
-      if (curArch) curArch.open = !!wasOpen;
-    }
-  });
-  for (const [name, score] of [["Claude Fable 5.2", "64.8"], ["GPT-6.3 Astra", "64"], ["Gemini 4 Neon", "61.5"], ["GPT-6.2 Sol", "57.3"]]) {
-    if (!versionCharts.current.some(s => s.startsWith(`${name}, ${score}, Independently run`))) problems.push(`${name} is missing from the unified v5.0.2 Index chart`);
-  }
-  if (!versionCharts.archived501.some(s => s.startsWith("Claude Fable 5.2, 65, Independently run"))) problems.push("archived v5.0.1 chart lost Claude Fable 5.2");
-  for (const name of ["GPT-6.3 Astra", "MiniMax M4", "ERNIE 5.5 Flash Preview", "Ling-3.2-air"]) {
-    if (versionCharts.archived501.some(s => s.startsWith(name + ","))) problems.push(`${name} leaked into archived v5.0.1 chart`);
-  }
+  if (!(await page.locator("#c-index svg").count())) problems.push("Compare tab rendered no Intelligence Index chart");
+  if (await page.locator('#caveats, #caveats-h, a[href="#caveats-h"], .warnbox').count() || /caveats/i.test(await page.textContent("#foot-src"))) problems.push("Caveats still appear in the UI");
+  if (!(await page.locator("#planlist .srccard").count())) problems.push("Sources view rendered no subscription plan sources");
   const sourceCount = await page.evaluate(() => Object.keys(BENCH).length);
   if ((await page.locator("#srclist .srccard").count()) !== sourceCount) problems.push(`Sources does not list all ${sourceCount} benchmarks`);
 
@@ -259,11 +393,10 @@ try {
     if (!(await page.locator("#sbsheet").isVisible())) bad("the compare sheet did not open");
     if ((await page.locator("#sbgrid .gh").count()) !== 2) bad("the compare sheet does not show the two plans");
     if (!(await page.locator("#sbgrid .sb-eff i").count())) bad("the compare sheet draws no effort levels");
-    const inSheet = () => page.evaluate(() => document.querySelector(".sb-sheetin").contains(document.activeElement));
     await page.keyboard.press("Shift+Tab");
-    if (!(await inSheet())) bad("Shift+Tab from the compare sheet's Close button left the sheet");
+    if (!(await page.isVisible("#sbgrid .gmore summary:focus"))) bad("Shift+Tab from Close did not reach collapsed limits");
     await page.keyboard.press("Tab");
-    if (!(await inSheet())) bad("Tab from the compare sheet's last control left the sheet");
+    if (!(await page.isVisible("#sbclose:focus"))) bad("Tab from the collapsed limits did not return to Close");
     await page.keyboard.press("Escape");
     if (await page.locator("#sbsheet").isVisible()) bad("Escape did not close the compare sheet");
     await page.click("#sbgo");
@@ -272,7 +405,25 @@ try {
     await page.click('.tab[data-p="subs"]');
     await page.click("#sbclr");
     if (await page.locator("#sbtray").isVisible()) bad("clearing the comparison left the tray up");
-    await page.click("#sbd-all > summary");
+    await page.click("#sbmore");
+    if ((await page.locator("#sbshort .sb-row").count()) + 3 !== await page.evaluate(() => subShort().length)) bad("expanded budget shortlist is incomplete");
+    await page.click("#sbmore");
+    if (await page.locator("#sbshort .sb-row").count()) bad("shortlist did not collapse");
+    await page.click("#sball");
+    if (await page.locator("#plantab [data-sbcmp]").count() !== nPlans) bad("not every tier can be compared");
+    const [firstTier, otherTier] = await page.evaluate(() => {
+      const pick = subShort().slice(0, 3).find(p => PLANS.some(t => t.fam === p.fam && t !== p));
+      return [pick.id, PLANS.find(t => t.fam === pick.fam && t !== pick).id];
+    });
+    for (const id of [firstTier, otherTier]) await page.locator(`#plantab [data-sbcmp="${id}"]`).press("Enter");
+    if (await page.locator("#plantab .det").count() || !await pressed(`#sbcards [data-sbcmp="${firstTier}"]`, "true")) bad("table comparison opened a row or failed to sync with the shortlist");
+    await page.click("#sbgo");
+    const tierNames = await page.locator("#sbgrid .gh").evaluateAll(hs => hs.map(h => h.firstChild.textContent));
+    const expected = await page.evaluate(ids => PLANS.filter(p => ids.includes(p.id)).map(planName), [firstTier, otherTier]);
+    if (tierNames.join() !== expected.join()) bad("comparison did not include both tiers of the same product");
+    await page.keyboard.press("Escape");
+    await page.click("#sbclr");
+    if (await page.locator('[data-sbcmp][aria-pressed="true"]').count()) bad("clearing the tray left a selected tier");
     const head = page.locator('#plantab th[data-k="idx"]');
     await head.locator(".thbtn").press("Enter");
     if (await head.getAttribute("aria-sort") !== "descending" || !(await head.locator(".thbtn").evaluate(b => document.activeElement === b))) bad("Enter did not sort plans by Index and retain focus");
@@ -354,16 +505,27 @@ try {
     const coding = await page.locator("#picks .pick").filter({ hasText: "Coding & agents" }).getAttribute("title");
     if (!coding || /vendor-run/i.test(coding)) bad("the API Board's Coding & agents tooltip misstates provenance");
     await page.click('.tab[data-p="quad"]');
-    for (const c of ["price", "blend", "ppp"]) {
-      await page.click(`#jump a[href="#ch-${c}"]`);
-      if (!(await page.locator("#ch-"+c).isVisible())) bad(`${c} cannot be selected under the API lens`);
-      if ((await page.locator('#chartstage > .card:visible').count()) !== 1) bad("more than one chart is visible");
-    }
-    await page.click('#jump a[href="#ch-ppp"]');
-    if (!page.url().includes("chart=ppp")) bad("following the Price of a point jump link did not put chart=ppp in the URL");
+    if (await page.locator("#chartselect").count()) {
+      for (const c of ["price", "blend", "ppp"]) {
+        await page.selectOption("#chartselect", c);
+        if (!(await page.locator("#ch-" + c).isVisible())) bad(`${c} cannot be selected under the API lens`);
+        if ((await page.locator('#chartstage > .card:visible').count()) !== 1) bad("more than one chart is visible");
+      }
+      await page.selectOption("#chartselect", "ppp");
+      if (!page.url().includes("chart=ppp")) bad("selecting Price of a point did not put chart=ppp in the URL");
+    } else await selectChart(page, "ppp");
     const afterLens = await page.evaluate(() => { document.querySelector('#lens [data-v="sub"]').click(); return location.search; });
-    if (/chart=(price|blend|ppp)/.test(afterLens)) bad(`switching to the subscription lens left an API-only chart in the URL: ${afterLens}`);
-    for (const c of ["#ch-price", "#ch-blend", "#ch-ppp"]) if (await page.locator(c).isVisible()) bad(`${c} is shown under the subscription lens`);
+    if (/chart=(price|blend|ppp|tasktotal)/.test(afterLens)) bad(`switching to the subscription lens left an API-only chart in the URL: ${afterLens}`);
+    for (const c of ["#ch-price", "#ch-blend", "#ch-ppp", "#ch-tasktotal"]) if (await page.locator(c).isVisible()) bad(`${c} is shown under the subscription lens`);
+    if (await page.locator("#chartselect").count()) {
+      const apiLocked = await page.evaluate(apiIds => {
+        const opts = [...document.querySelectorAll("#chartselect option")];
+        const locked = apiIds.every(id => { const o = opts.find(x => x.value === id); return !o || o.disabled || o.hidden; });
+        const kept = ["index", "effcost", "ctx", "tasktokens"].every(id => { const o = opts.find(x => x.value === id); return o && !o.disabled && !o.hidden; });
+        return { locked, kept, value: document.querySelector("#chartselect").value };
+      }, API_CHARTS);
+      if (!apiLocked.locked || !apiLocked.kept || API_CHARTS.includes(apiLocked.value)) bad(`#chartselect did not hide/disable API options under subscription lens: ${JSON.stringify(apiLocked)}`);
+    }
     if (!(await page.locator('#cmpgroups [data-g="mine"]').count())) bad("the effort charts offer no My plans group once a plan is picked");
     await page.evaluate(id => { planToggle(id); try { localStorage.removeItem("fb-plans"); localStorage.removeItem("fb-lens"); } catch (e) {} }, pid);
     await page.click('.tab[data-p="board"]');
@@ -373,20 +535,37 @@ try {
   const svgScale = svg => svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.click("#t-quad");
-  await page.click('#jump a[href="#ch-ctx"]');
-  if (await page.locator("#ch-ctx svg").evaluate(svgScale) > 1.5) problems.push("monthly-plan Context chart is inflated over 1.5×");
-  const group = page.locator("#c-ctx [data-grp]").first();
-  if (await group.getAttribute("tabindex") !== "0") problems.push("Context groups are not in the keyboard tab order");
-  const expanded = await page.evaluate(() => {
-    const g = document.querySelector("#c-ctx [data-grp]");
-    g.focus({ preventScroll: true });
-    const showedTip = document.querySelector("#tip").classList.contains("on");
-    g.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    const next = document.querySelector(`#c-ctx [data-grp="${g.dataset.grp}"]`);
-    return showedTip && next?.getAttribute("aria-expanded") === "true" && document.activeElement === next
-      && !document.querySelector("#tip").classList.contains("on");
+  const ctxSelected = await selectChart(page, "ctx");
+  const ctxGrp = await page.evaluate(() => {
+    const cur = filtered().filter(m => val(m, "ctx") > 0);
+    const byRaw = new Map();
+    for (const m of cur) { const v = val(m, "ctx"); byRaw.set(v, (byRaw.get(v) || 0) + 1); }
+    const expected = [...byRaw.entries()].filter(([, n]) => n >= 3).map(([v]) => v).sort((a, b) => b - a);
+    const actual = [...document.querySelectorAll("#c-ctx [data-grp]")].map(g => +g.dataset.grp).sort((a, b) => b - a);
+    const colliding = expected.filter(v => expected.some(w => w !== v && fmt(w, "ctx") === fmt(v, "ctx")));
+    const countsOk = [...document.querySelectorAll("#c-ctx [data-grp]")].every(g => {
+      const v = +g.dataset.grp, txt = (g.getAttribute("aria-label") || "") + " " + (g.textContent || "");
+      return txt.includes(`${byRaw.get(v)} models`);
+    });
+    return { expected, actual, colliding, countsOk };
   });
-  if (!expanded) problems.push("Enter on a Context group did not expand it, retain focus and dismiss its tooltip");
+  if (ctxGrp.colliding.length < 2) problems.push("context grouping test expects at least two distinct raw context sizes sharing a formatted label");
+  if (ctxGrp.actual.join() !== ctxGrp.expected.join() || !ctxGrp.countsOk) problems.push(`Context chart did not group by raw numeric value (got [${ctxGrp.actual}], expected [${ctxGrp.expected}])`);
+  if (ctxSelected) {
+    if (await page.locator("#ch-ctx svg").evaluate(svgScale) > 1.5) problems.push("monthly-plan Context chart is inflated over 1.5×");
+    const group = page.locator("#c-ctx [data-grp]").first();
+    if (await group.getAttribute("tabindex") !== "0") problems.push("Context groups are not in the keyboard tab order");
+    const expanded = await page.evaluate(() => {
+      const g = document.querySelector("#c-ctx [data-grp]");
+      g.focus({ preventScroll: true });
+      const showedTip = document.querySelector("#tip").classList.contains("on");
+      g.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      const next = document.querySelector(`#c-ctx [data-grp="${g.dataset.grp}"]`);
+      return showedTip && next?.getAttribute("aria-expanded") === "true" && document.activeElement === next
+        && !document.querySelector("#tip").classList.contains("on");
+    });
+    if (!expanded) problems.push("Enter on a Context group did not expand it, retain focus and dismiss its tooltip");
+  }
   const hash = await page.evaluate(() => new Promise(resolve => {
     addEventListener("hashchange", () => resolve({
       chart: new URLSearchParams(location.search).get("chart"), visible: !!document.querySelector("#ch-price").getClientRects().length
@@ -397,10 +576,133 @@ try {
   await page.goto(url + "?tab=charts&chart=price&lens=sub", { waitUntil: "load" });
   if (new URL(page.url()).searchParams.get("chart") === "price" || await page.locator("#ch-price").isVisible()) problems.push("an explicit monthly-plan link retained the API price chart");
   await page.click("#t-bench");
+  if (await page.locator("#rankview").count()) await page.click("#rankview");
   const benchmarkBar = p => p.locator('#benchhost [data-bench-bars="aaii"] svg');
   const singleBar = benchmarkBar(page);
   await singleBar.evaluate(svg => { svg.closest(".card").style.gridColumn = "1 / -1"; });
   if (await singleBar.evaluate(svgScale) > 1.5) problems.push("single-card Benchmarks chart is inflated over 1.5×");
+  if (await page.locator("#heatview").count()) await page.click("#heatview");
+
+  {
+    const bad = m => problems.push("unified compare: " + m);
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    try {
+      const p = await ctx.newPage();
+      p.on("pageerror", e => bad(`pageerror: ${e.message}`));
+      await p.goto(url, { waitUntil: "load" });
+      const pair = await p.evaluate(() => {
+        const vis = [...document.querySelectorAll("#board tbody tr[data-m]")].map(r => byName[r.dataset.m]).filter(Boolean);
+        return vis.filter(m => val(m, "aaii") != null && effRowsAll(m).some(r => r.cost > 0) && effRowsAll(m).some(r => r.ttft > 0)).slice(0, 2).map(m => m.name);
+      });
+      if (pair.length !== 2) bad("could not find two Overview models with Index, effort cost and effort latency");
+      else {
+        const sameSet = (a, b) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
+        for (const n of pair) await p.locator(`#board tr[data-m="${n}"] .comparecheck`).check();
+        await p.click("#t-quad");
+        const hasSel = (await p.locator("#chartselect").count()) > 0;
+        if (hasSel) await p.selectOption("#chartselect", "index");
+        const idxModels = await p.locator("#c-index svg .barlab title").evaluateAll(ts => ts.map(t => t.textContent));
+        if (!sameSet(idxModels, pair)) bad(`Compare Index plotted ${idxModels.length} models instead of explicit pair ${JSON.stringify(pair)}`);
+        for (const [id, host] of [["effcost", "#c-effcost"], ["efflat", "#c-efflat"]]) {
+          if (hasSel) await p.selectOption("#chartselect", id);
+          const series = await p.locator(`${host} .effg`).evaluateAll(gs => gs.map(g => g.dataset.m));
+          if (!sameSet(series, pair)) bad(`${id} plotted ${series.length} models instead of explicit pair ${JSON.stringify(pair)}`);
+        }
+        await p.click('#lens [data-v="api"]');
+        if (hasSel) await p.selectOption("#chartselect", "price");
+        else await p.evaluate(() => { secGo("price"); syncURL(); });
+        await p.selectOption("#xaxis", "costTask");
+        await p.selectOption("#yaxis", "webdev");
+        await p.reload({ waitUntil: "load" });
+        const afterX = await p.inputValue("#xaxis"), afterY = await p.inputValue("#yaxis");
+        if (afterX !== "costTask" || afterY !== "webdev") bad(`refresh lost custom price axes (got x=${afterX}, y=${afterY})`);
+        if (hasSel && ((await p.inputValue("#chartselect")) !== "price" || !(await p.locator("#ch-price").isVisible()))) bad("refresh did not keep the price chart active");
+        const plot = await p.evaluate(() => {
+          const measured = [...compared].filter(n => val(byName[n], "costTask") > 0 && val(byName[n], "webdev") != null);
+          const absent = [...compared].filter(n => !measured.includes(n));
+          const ticks = [...document.querySelectorAll('#quad text.axlab[text-anchor="end"]')].map(t => t.textContent);
+          return { missing: absent.filter(n => !document.querySelector("#chartmissing").innerText.includes(n)),
+            duplicateTicks: ticks.length !== new Set(ticks).size, expected: measured.length, plotted: document.querySelectorAll("#quad circle.pt").length };
+        });
+        if (plot.missing.length || plot.duplicateTicks || plot.expected !== plot.plotted) bad(`narrow chart is misleading: ${JSON.stringify(plot)}`);
+        if (hasSel) await p.selectOption("#chartselect", "index");
+        else await p.evaluate(() => secGo("index"));
+        const afterIdx = await p.locator("#c-index svg .barlab title").evaluateAll(ts => ts.map(t => t.textContent));
+        if (!sameSet(afterIdx, pair)) bad(`refresh lost compared models on Compare Index (${afterIdx.length} models)`);
+        await p.click("#t-board");
+        const checked = await p.locator("#board tbody tr[data-m] .comparecheck:checked").evaluateAll(cs => cs.map(c => c.closest("tr").dataset.m));
+        if (!sameSet(checked, pair)) bad(`refresh lost checked Overview models (${JSON.stringify(checked)})`);
+      }
+      const mixed = await p.evaluate(() => {
+        const available = new Set(effCands().map(m => m.name));
+        const other = MODELS.find(m => !available.has(m.name));
+        return other && [slug(effCands()[0].name), slug(other.name)];
+      });
+      if (mixed) {
+        await p.goto(url + `?tab=charts&chart=effcost&models=${mixed.join(",")}`);
+        await p.click("#effpicked .pchip");
+        if (new URL(p.url()).searchParams.get("models") !== mixed[1]) bad("removing the last effort series dropped a model without effort data");
+        await p.reload(); await p.click("#t-bench");
+        if (await p.locator("#heatmap tbody tr").count() !== 1) bad("non-effort pick did not survive reload");
+      }
+      await p.goto(url + "?tab=sources#caveats-h");
+      if (!(await p.isVisible("#p-src.on #src-h:target"))) bad("legacy Sources anchor needs a new destination");
+    } finally { await ctx.close(); }
+  }
+
+  {
+    const bad = m => problems.push("board filter scoping: " + m);
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    try {
+      const p = await ctx.newPage();
+      p.on("pageerror", e => bad(`pageerror: ${e.message}`));
+      await p.goto(url, { waitUntil: "load" });
+      await p.click("#t-quad");
+      const hasSel = (await p.locator("#chartselect").count()) > 0;
+      const pickChart = async id => hasSel ? p.selectOption("#chartselect", id) : p.evaluate(k => secGo(k), id);
+      await pickChart("tasktokens");
+      const fullSnap = await p.evaluate(() => {
+        const c = AA_TASK_CHARTS.find(x => x.id === "tasktokens");
+        return AA_TASK_SNAPSHOT.rows.filter(r => r.intelligenceIndex != null && Number.isFinite(c.get(r)) && c.get(r) > 0).length;
+      });
+      const unfilteredListed = await p.locator("#viewmodels li").count();
+      const unfilteredDots = await p.locator("#c-tasktokens svg circle.pt").count();
+      if (unfilteredListed !== fullSnap || !unfilteredDots) bad(`unfiltered tasktokens plotted ${unfilteredListed} variants (dots=${unfilteredDots}), expected full snapshot ${fullSnap}`);
+      if (!(await p.locator("#provsel").isVisible())) await p.click("#railtog");
+      await p.selectOption("#provsel", "OpenAI");
+      const filteredListed = await p.locator("#viewmodels li").count();
+      const filteredDots = await p.locator("#c-tasktokens svg circle.pt").count();
+      const shownTask = +(await p.textContent("#shown"));
+      if (!shownTask || shownTask !== filteredListed) bad(`#shown (${shownTask}) did not match narrowed OpenAI count (${filteredListed} settings)`);
+      const exactRows = p.locator("#aatask-table tbody tr");
+      const narrowed = await exactRows.count();
+      if (narrowed < shownTask || narrowed >= fullSnap) bad("exact task values did not follow provider filtering");
+      await p.selectOption("#tasktokens-effort", "high");
+      if (await exactRows.count() >= narrowed) bad("exact values did not follow published effort");
+      await p.selectOption("#tasktokens-effort", "all");
+      await p.fill("#q", "no model matches this search");
+      if (await exactRows.count() || !(await p.isVisible("#c-tasktokens .empty"))) bad("unmatched search left task settings behind");
+      await p.fill("#q", "");
+      if (!filteredListed || filteredListed >= fullSnap || !filteredDots || filteredDots >= unfilteredDots) {
+        bad(`OpenAI board filter did not narrow tasktokens (${filteredListed}/${fullSnap} listed, ${filteredDots}/${unfilteredDots} dots)`);
+      }
+      for (const [id, host] of [["effcost", "#c-effcost"], ["efflat", "#c-efflat"]]) {
+        await pickChart(id);
+        const series = await p.locator(`${host} .effg`).evaluateAll(gs => gs.map(g => g.dataset.m));
+        const allMatch = await p.evaluate(ms => ms.length > 0 && ms.every(n => byName[n]?.prov === "OpenAI"), series);
+        if (!allMatch) bad(`OpenAI board filter did not narrow ${id} absent explicit picks: ${JSON.stringify(series)}`);
+      }
+      await p.selectOption("#provsel", "");
+      await pickChart("tasktokens");
+      if ((await p.locator("#viewmodels li").count()) !== fullSnap) bad("clearing board filter did not restore full AA task snapshot");
+      await pickChart("effcost");
+      const multiProv = await p.locator("#c-effcost .effg").evaluateAll(gs => new Set(gs.map(g => byName[g.dataset.m]?.prov).filter(Boolean)).size);
+      if (multiProv < 2) bad(`clearing board filter left only ${multiProv} provider(s) on effcost`);
+      await p.fill("#q", "Qwen4 35B A3B");
+      await pickChart("tasktokens");
+      if (!(await exactRows.count()) || !(await exactRows.evaluateAll(rows => rows.every(row => row.textContent.includes("Qwen4 35B A3B"))))) bad("Qwen search returned unrelated task variants");
+    } finally { await ctx.close(); }
+  }
 
   {
     const bad = m => problems.push("effort lines: " + m);
@@ -408,14 +710,14 @@ try {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.click('.tab[data-p="quad"]');
     await page.waitForTimeout(300);
-    {
-      for (const id of ["efflat", "effcost"]) {
-        await page.click(`#jump a[href="#ch-${id}"]`);
-        if (!(await page.locator(".chartaside #cmp").isVisible())) bad(`the ${id} chart has no sidebar controls`);
-        const right = await page.evaluate(() => document.querySelector(".chartaside").getBoundingClientRect().left >= document.querySelector(".chartstage").getBoundingClientRect().right);
-        if (!right) bad("the desktop models sidebar is not to the right of the chart");
-      }
+    let effReady = true;
+    for (const id of ["efflat", "effcost"]) {
+      if (!(await selectChart(page, id))) { effReady = false; break; }
+      if (!(await page.locator(".chartaside #cmp").isVisible())) bad(`the ${id} chart has no sidebar controls`);
+      const right = await page.evaluate(() => document.querySelector(".chartaside").getBoundingClientRect().left >= document.querySelector(".chartstage").getBoundingClientRect().right);
+      if (!right) bad("the desktop models sidebar is not to the right of the chart");
     }
+    if (effReady) {
     await page.evaluate(() => { window.__cmp = state.cmp; state.cmp = { linear: false, pareto: false, labels: true, hideEff: new Set() }; effChange(effPreset("default")); });
     const toChart = () => page.evaluate(c => scrollBy(0, document.querySelector(c).getBoundingClientRect().top - 230), C);
     const at = async (i, f = null) => page.evaluate(([c, i, f]) => {
@@ -527,7 +829,8 @@ try {
       if (got !== want) bad(`pointer ${t} of the way from point ${pair[0]} to ${pair[1]} got point ${got}, expected ${want}`);
     }
     await away();
-    await page.evaluate(() => { effChange(effPreset("default")); state.cmp = window.__cmp; delete window.__cmp; renderEffLines(); });
+    await page.evaluate(() => { state.cmp = window.__cmp; delete window.__cmp; cmpResetModels(); });
+    }
     await page.setViewportSize(vp);
   }
 
@@ -547,7 +850,7 @@ try {
       const pressed = s => [...document.querySelectorAll(s)].map(b => `${b.dataset.k || b.dataset.scale || b.dataset.cmp}=${b.getAttribute("aria-pressed")}`).join(" ");
       return { tab: document.querySelector('.tab[aria-selected="true"]').dataset.p, panel: document.querySelector(".panel.on").id,
         section: under ? under.id : cards.length ? cards[0].id : null, named: state.sec,
-        picks: [...state.effSel].join("|"), chips: [...document.querySelectorAll("#effpicked .pchip")].map(b => b.dataset.m).join("|"),
+        picks: [...(state.effSel || [])].join("|"), chips: [...document.querySelectorAll("#effpicked .pchip")].map(b => b.dataset.m).join("|"),
         hide: [...state.cmp.hideEff].sort().join(","), linear: state.cmp.linear, pareto: state.cmp.pareto, labels: state.cmp.labels,
         effort: pressed("#cmpeff .chip"), scale: pressed(".seg [data-scale]"), toggles: pressed('#cmp [data-cmp="pareto"], #cmp [data-cmp="labels"]'),
         count: document.querySelector("#effnote").textContent.split(" ")[0], search: location.search };
@@ -557,88 +860,89 @@ try {
     const a = await fresh(url);
     await a.click('.tab[data-p="quad"]');
     const def = await snap(a);
-    if (def.search !== "?tab=charts") problems.push(`default Charts URL should be ?tab=charts, got "${def.search}"`);
+    if (!/^\?tab=(charts|compare)$/.test(def.search)) problems.push(`default Compare URL should be ?tab=charts or ?tab=compare, got "${def.search}"`);
     if (def.linear || def.pareto || !def.labels || def.hide) problems.push("comparison defaults are not log scale, no Pareto line, labels on, no level hidden");
-    await a.click('#jump a[href="#ch-effcost"]');
+    if (await selectChart(a, "effcost")) {
+      await a.locator("#effpicked .pchip").first().click();
+      const extra = await a.evaluate(() => effCands().find(m => !state.effSel.has(m.name)).name);
+      await a.fill("#effq", extra.toUpperCase());
+      await a.press("#effq", "Enter");
+      const before = (await snap(a)).picks.split("|");
+      await a.click('#cmpgroups [data-g="open"]');
+      const afterBulk = (await snap(a)).picks.split("|");
+      if (!before.every(n => afterBulk.includes(n)) || afterBulk.length <= before.length) problems.push("bulk-adding a group cleared or failed to extend the existing picks");
+      if (!afterBulk.includes(extra)) problems.push(`case-insensitive search did not add ${extra}`);
+      const level = await a.locator("#cmpeff .chip").first().getAttribute("data-e");
+      await a.click(`#cmpeff .chip[data-e="${level}"]`);
+      if (await a.getAttribute(`#cmpeff .chip[data-e="${level}"]`, "aria-pressed") !== "false") problems.push("an excluded effort chip is not aria-pressed=false");
+      if (await a.locator(`#cmpeff .chip[data-e="${level}"]`).isDisabled()) problems.push("an excluded effort chip reads as unavailable (disabled)");
+      await a.click('.seg [data-scale="linear"]');
+      await a.click('[data-cmp="pareto"]');
+      await a.click('[data-cmp="labels"]');
 
-    await a.locator("#effpicked .pchip").first().click();
-    const extra = await a.evaluate(() => effCands().find(m => !state.effSel.has(m.name)).name);
-    await a.fill("#effq", extra.toUpperCase());
-    await a.press("#effq", "Enter");
-    const before = (await snap(a)).picks.split("|");
-    await a.click('#cmpgroups [data-g="open"]');
-    const afterBulk = (await snap(a)).picks.split("|");
-    if (!before.every(n => afterBulk.includes(n)) || afterBulk.length <= before.length) problems.push("bulk-adding a group cleared or failed to extend the existing picks");
-    if (!afterBulk.includes(extra)) problems.push(`case-insensitive search did not add ${extra}`);
-    const level = await a.locator("#cmpeff .chip").first().getAttribute("data-e");
-    await a.click(`#cmpeff .chip[data-e="${level}"]`);
-    if (await a.getAttribute(`#cmpeff .chip[data-e="${level}"]`, "aria-pressed") !== "false") problems.push("an excluded effort chip is not aria-pressed=false");
-    if (await a.locator(`#cmpeff .chip[data-e="${level}"]`).isDisabled()) problems.push("an excluded effort chip reads as unavailable (disabled)");
-    await a.click('.seg [data-scale="linear"]');
-    await a.click('[data-cmp="pareto"]');
-    await a.click('[data-cmp="labels"]');
+      await a.selectOption("#chartselect", "efflat");
+      await a.evaluate(() => effChange([...state.effSel].slice(0, -1)));
+      const A = await snap(a);
+      if (!/[?&]tab=(charts|compare)\b/.test(A.search)) problems.push(`URL "${A.search}" is missing tab=charts or tab=compare`);
+      for (const part of ["chart=efflat", "models=", `hide=${level}`, "scale=linear", "pareto=1", "labels=0"])
+        if (!A.search.includes(part)) problems.push(`URL "${A.search}" is missing ${part}`);
+      if (A.section !== "ch-efflat") problems.push(`after selecting efflat the section in view is ${A.section}, not ch-efflat`);
 
-    await a.click('#jump a[href="#ch-efflat"]');
-    await a.evaluate(() => effChange([...state.effSel].slice(0, -1)));
-    const A = await snap(a);
-    for (const part of ["tab=charts", "chart=efflat", "models=", `hide=${level}`, "scale=linear", "pareto=1", "labels=0"])
-      if (!A.search.includes(part)) problems.push(`URL "${A.search}" is missing ${part}`);
-    if (A.section !== "ch-efflat") problems.push(`after the jump link the section in view is ${A.section}, not ch-efflat`);
-
-    const KEYS = ["tab", "panel", "section", "named", "picks", "chips", "hide", "linear", "pareto", "labels", "effort", "scale", "toggles", "count", "search"];
-    for (const n of [1, 2]) {
-      const b = await fresh(url + A.search);
-      await b.waitForTimeout(250);
-      same(`URL round trip ${n}`, A, await snap(b), KEYS);
-      if (n === 2) {
-        await b.click('.themesw button[data-t="dark"]');
-        const tiers = await b.evaluate(() => [...state.tiers].join(","));
-        await b.fill("#effq", "zz");
-        await b.click(".cmpreset");
-        const modelsReset = await snap(b);
-        same("reset models keeps view", A, modelsReset, ["hide", "linear", "pareto", "labels"]);
-        same("reset models", def, modelsReset, ["picks", "chips", "count"]);
-        if (/models=/.test(modelsReset.search)) problems.push("Reset models left model picks in the URL");
-        await b.evaluate(() => effChange([...state.effSel].slice(1)));
-        const keptPicks = (await snap(b)).picks;
-        await b.fill("#effq", "gemini");
-        await b.click('[data-cmp="reset-view"]');
-        const viewReset = await snap(b);
-        if (viewReset.picks !== keptPicks || !viewReset.search.includes("models=")) problems.push("Reset view changed the picked models or their URL");
-        if (await b.inputValue("#effq") !== "gemini") problems.push("Reset view cleared the model search");
-        same("reset view", def, viewReset, ["hide", "linear", "pareto", "labels", "scale", "toggles"]);
-        await b.click(".cmpreset");
-        const R = await snap(b);
-        same("reset defaults", def, R, ["tab", "picks", "chips", "hide", "linear", "pareto", "labels", "scale", "toggles", "count"]);
-        if (R.effort.includes("=false")) problems.push("reset left an effort level excluded");
-        if (/models=|hide=|scale=|pareto=|labels=/.test(R.search)) problems.push(`reset left comparison state in the URL: "${R.search}"`);
-        if (await b.inputValue("#effq")) problems.push("reset did not clear the model search");
-        if (await b.evaluate(() => document.documentElement.getAttribute("data-theme")) !== "dark") problems.push("reset changed the theme");
-        if (await b.evaluate(() => [...state.tiers].join(",")) !== tiers) problems.push("reset changed the Board filters");
-        await b.evaluate(() => document.activeElement.blur());
-        await b.keyboard.press("/");
-        if (await b.evaluate(() => document.activeElement.id) !== "effq") problems.push('pressing "/" did not focus the model search');
-        await b.keyboard.type("OPEN");
-        if (!(await b.locator("#efflist button").count())) problems.push("searching by provider in upper case matched nothing");
-        await b.keyboard.press("Escape");
-        if (await b.inputValue("#effq") || !(await b.evaluate(() => document.querySelector("#efflist").hidden))) problems.push("Escape did not clear and close the model search");
+      const KEYS = ["tab", "panel", "section", "named", "picks", "chips", "hide", "linear", "pareto", "labels", "effort", "scale", "toggles", "count", "search"];
+      for (const n of [1, 2]) {
+        const b = await fresh(url + A.search);
+        await b.waitForTimeout(250);
+        same(`URL round trip ${n}`, A, await snap(b), KEYS);
+        if (n === 2) {
+          await b.click('.themesw button[data-t="dark"]');
+          const tiers = await b.evaluate(() => [...state.tiers].join(","));
+          await b.fill("#effq", "zz");
+          await b.click(".cmpreset");
+          const modelsReset = await snap(b);
+          same("reset models keeps view", A, modelsReset, ["hide", "linear", "pareto", "labels"]);
+          same("reset models", def, modelsReset, ["picks", "chips", "count"]);
+          if (/models=/.test(modelsReset.search)) problems.push("Reset models left model picks in the URL");
+          await b.evaluate(() => effChange([...state.effSel].slice(1)));
+          const keptPicks = (await snap(b)).picks;
+          await b.fill("#effq", "gemini");
+          await b.click('[data-cmp="reset-view"]');
+          const viewReset = await snap(b);
+          if (viewReset.picks !== keptPicks || !viewReset.search.includes("models=")) problems.push("Reset view changed the picked models or their URL");
+          if (await b.inputValue("#effq") !== "gemini") problems.push("Reset view cleared the model search");
+          same("reset view", def, viewReset, ["hide", "linear", "pareto", "labels", "scale", "toggles"]);
+          await b.click(".cmpreset");
+          const R = await snap(b);
+          same("reset defaults", def, R, ["tab", "picks", "chips", "hide", "linear", "pareto", "labels", "scale", "toggles", "count"]);
+          if (R.effort.includes("=false")) problems.push("reset left an effort level excluded");
+          if (/models=|hide=|scale=|pareto=|labels=/.test(R.search)) problems.push(`reset left comparison state in the URL: "${R.search}"`);
+          if (await b.inputValue("#effq")) problems.push("reset did not clear the model search");
+          if (await b.evaluate(() => document.documentElement.getAttribute("data-theme")) !== "dark") problems.push("reset changed the theme");
+          if (await b.evaluate(() => [...state.tiers].join(",")) !== tiers) problems.push("reset changed the Board filters");
+          await b.evaluate(() => document.activeElement.blur());
+          await b.keyboard.press("/");
+          if (await b.evaluate(() => document.activeElement.id) !== "effq") problems.push('pressing "/" did not focus the model search');
+          await b.keyboard.type("OPEN");
+          if (!(await b.locator("#efflist button").count())) problems.push("searching by provider in upper case matched nothing");
+          await b.keyboard.press("Escape");
+          if (await b.inputValue("#effq") || !(await b.evaluate(() => document.querySelector("#efflist").hidden))) problems.push("Escape did not clear and close the model search");
+        }
+        await b.close();
       }
-      await b.close();
+
+      const known = A.picks.split("|")[0];
+      const slugOf = await a.evaluate(n => slug(n), known);
+      const c = await fresh(`${url}?tab=nowhere&chart=nope&models=not-a-model,${slugOf}&hide=bogus,${level}&scale=cubic&pareto=maybe&labels=perhaps#ch-efflat`);
+      const C = await snap(c);
+      if (C.tab !== "quad" || C.section !== "ch-efflat") problems.push(`#ch-efflat link opened ${C.tab} / ${C.section}`);
+      if (C.picks !== known || C.hide !== level || C.linear || C.pareto || !C.labels) problems.push(`unknown URL values were not ignored: ${JSON.stringify(C)}`);
+      await c.close();
+
+      if (A.picks === def.picks) problems.push("test setup: page a's custom picks did not differ from defaults");
+      await a.goto(url + "?tab=charts", { waitUntil: "load" });
+      const D = await snap(a);
+      if (D.picks !== def.picks) problems.push(`?tab=charts opened the visitor's saved picks "${D.picks}" instead of the defaults "${def.picks}"`);
+      await a.evaluate(() => { try { localStorage.removeItem("fb-effpick"); } catch (e) {} });
     }
-
-    const known = A.picks.split("|")[0];
-    const slugOf = await a.evaluate(n => slug(n), known);
-    const c = await fresh(`${url}?tab=nowhere&chart=nope&models=not-a-model,${slugOf}&hide=bogus,${level}&scale=cubic&pareto=maybe&labels=perhaps#ch-efflat`);
-    const C = await snap(c);
-    if (C.tab !== "quad" || C.section !== "ch-efflat") problems.push(`#ch-efflat link opened ${C.tab} / ${C.section}`);
-    if (C.picks !== known || C.hide !== level || C.linear || C.pareto || !C.labels) problems.push(`unknown URL values were not ignored: ${JSON.stringify(C)}`);
-    await c.close();
-
-    const own = await a.evaluate(k => localStorage.getItem(k), "fb-effpick");
-    if (!own || own === JSON.stringify(def.picks.split("|"))) problems.push("test setup: page a's custom picks were not saved, so the shared-link check proves nothing");
-    await a.goto(url + "?tab=charts", { waitUntil: "load" });
-    const D = await snap(a);
-    if (D.picks !== def.picks) problems.push(`?tab=charts opened the visitor's saved picks "${D.picks}" instead of the defaults "${def.picks}"`);
     await a.close();
 
     {
@@ -678,6 +982,12 @@ try {
       await ph.click("#boardcols");
       if ((await ph.evaluate(() => [...document.querySelectorAll("#board thead th")].filter(t => t.offsetParent).length)) <= 4) problems.push("phone: Show every column did not bring the other columns back");
       await ph.click("#t-bench");
+      if (await ph.locator("#heatmap").isVisible()) {
+        const over = await ph.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        if (over > 1) problems.push(`phone: Benchmarks #heatmap overflows viewport by ${over}px`);
+      } else problems.push("phone: Benchmarks did not open on #heatmap by default");
+      if (await ph.locator("#rankview").count()) await ph.click("#rankview");
+      else problems.push("phone: Benchmarks has no #rankview button");
       await ph.locator("#benchhost .archive > summary").click();
       const coverage = await ph.evaluate(() => {
         const wrap = document.querySelector(".covwrap");
@@ -701,16 +1011,29 @@ try {
           mark.dispatchEvent(new MouseEvent("mouseenter", { clientX: innerWidth - 2, clientY: 200 }));
           const r = tip.getBoundingClientRect(), clamped = r.left >= 0 && r.right <= innerWidth;
           const shown = tip.classList.contains("on");
-          document.querySelector("#t-src").click();
+          document.querySelector("#foot-src").click();
           return shown && clamped && !tip.classList.contains("on");
         });
         if (!tipResult) problems.push("phone: global chart tooltip did not stay on screen or dismiss on tab switch");
       } else problems.push("phone: no single-card benchmark chart to measure");
       await ph.close();
       const ps = await fresh(url + "?tab=subscriptions", { width: 390, height: 844 });
+      await ps.click("#sball");
+      for (const width of [320, 360, 768, 1024, 390]) {
+        await ps.setViewportSize({ width, height: 844 });
+        const overflow = await ps.locator("#plantab").evaluate(t => t.scrollWidth - t.parentElement.clientWidth);
+        if (overflow > 1 || !await ps.locator('#plantab th[data-k="idx"]').isVisible()) problems.push(`plan table at ${width}px: Index hidden or ${overflow}px overflow`);
+      }
+      await ps.click("#plancols");
+      if (!await ps.locator('#plantab th[data-k="brk"]').isVisible()) problems.push("phone: expanded plan table hides API break-even");
+      await ps.click("#plancols");
+      await ps.click("#sbd-all > summary");
       await ps.evaluate(() => { state.subCmp.add("claude-pro"); state.subCmp.add("chatgpt-plus"); renderShort(); sbSheet.show(); });
       const sh = await ps.evaluate(() => { const g = document.querySelector("#sbgrid"); return { grouped: g.classList.contains("bya"), over: g.scrollWidth - g.clientWidth, names: g.querySelectorAll(".gpn").length }; });
       if (!sh.grouped || sh.over > 1 || sh.names < 4) problems.push(`phone: the comparison sheet is not grouped by attribute or overflows: ${JSON.stringify(sh)}`);
+      await ps.keyboard.press("Shift+Tab");
+      if (!(await ps.isVisible("#sbgrid .gmore summary:focus"))) problems.push("phone: reverse tab missed collapsed limits");
+      await ps.focus("#sbclose");
       let reached = false;
       for (let i = 0; i < 12 && !reached; i++) { await ps.keyboard.press("Tab"); reached = await ps.evaluate(() => document.activeElement?.tagName === "SUMMARY"); }
       if (!reached) problems.push("phone: Tab never reaches 'Limits, overage and sources' in the comparison sheet");
@@ -722,6 +1045,14 @@ try {
       });
       await ps.setViewportSize({ width: 390, height: 740 });
       if (reached && !(await ps.evaluate(() => window.heightCheck))) problems.push("phone: height-only resize collapsed the comparison limits");
+      if (reached) {
+        await ps.locator("#sbgrid .gmore a").last().focus();
+        for (const width of [1100, 390]) {
+          await ps.setViewportSize({ width, height: 850 });
+          await ps.waitForFunction(w => sbSheet.width === w, width);
+          if (!(await ps.locator("#sbgrid .gmore a").last().evaluate(el => el === document.activeElement))) problems.push(`plan source lost focus on resize to ${width}`);
+        }
+      }
       await ps.setViewportSize({ width: 820, height: 1024 });
       await ps.goto(url + "?tab=subscriptions", { waitUntil: "load" });
       await ps.evaluate(() => {
@@ -794,99 +1125,109 @@ try {
     const output = process.env.SCREENSHOT_DIR;
     if (output) mkdirSync(output, { recursive: true });
     const shot = async name => { if (output) { await p.mouse.move(1, 1); await p.screenshot({ path: join(output, name + ".png") }); } };
-    const ids = await p.locator('#jump [role="tab"]').evaluateAll(ts => ts.map(t => t.getAttribute("aria-controls").slice(3)));
-    const wired = await p.locator('#jump [role="tab"]').evaluateAll(ts => ts.every(t => {
-      const c = document.getElementById(t.getAttribute("aria-controls"));
-      return c?.getAttribute("role") === "tabpanel" && c.getAttribute("aria-labelledby") === t.id;
-    }));
-    if (!wired) bad("chart tabs do not label their panels");
-    await p.locator('#jump [aria-selected="true"]').focus();
-    for (const [key, id] of [["ArrowRight", ids[1]], ["End", ids.at(-1)], ["Home", ids[0]], ["ArrowLeft", ids.at(-1)]]) {
-      await p.keyboard.press(key);
-      const active = await p.evaluate(id => document.activeElement?.getAttribute("aria-controls") === "ch-"+id
-        && document.activeElement.matches('[aria-selected="true"][tabindex="0"]')
-        && document.querySelectorAll('#jump [tabindex="0"]').length === 1, id);
-      if (!active) bad(`${key} did not select/focus ${id} with roving tabindex`);
-    }
-    await p.click('#lens [data-v="sub"]');
-    const lastSub=await p.locator('#jump a:not([data-lens="api"])').last().getAttribute('aria-controls');
-    await p.locator('#jump [aria-selected="true"]').focus(); await p.keyboard.press("End");
-    if (await p.locator('#jump [aria-selected="true"]').getAttribute("aria-controls") !== lastSub) bad("keyboard navigation focused an API-only chart under the monthly-plan lens");
-    await p.keyboard.press(" ");
-    if (!(await p.locator("#"+lastSub).isVisible())) bad("Space did not activate the focused chart tab");
-    await p.click('#lens [data-v="api"]');
-    if (await p.locator('#ch-ctx .legend i').count()!==2 || !(await p.locator('#ch-ctx .legend').textContent()).includes('Grouped: open weights')) bad('missing ownership key for grouped context bars');
-    await p.click('#chart-tab-efflevel');
-    if (!(await p.evaluate(()=>{state.effLv="max";renderCharts(MODELS.filter(m=>m.name==="Gemini 4 Neon"));return state.effLv!=="max"&&document.querySelector("#viewmodels").textContent.includes("Gemini 4 Neon");}))) bad("same-effort sidebar failed to follow available-level fallback");
-    for (const theme of ["light", "dark"]) {
-      await p.click(`.themesw [data-t="${theme}"]`);
-      for (const id of ids) {
-        await p.click(`#jump a[href="#ch-${id}"]`);
-        if ((await p.locator('#chartstage > .card:visible').count()) !== 1 || !(await p.locator("#ch-"+id).isVisible())) bad(`${id}: not the sole active panel`);
-        const grid = await p.locator(`#ch-${id} .gridline`).evaluateAll(ls => ls.every(l => l.getAttribute("y1") === l.getAttribute("y2") && getComputedStyle(l).strokeDasharray !== "none"));
-        if (!grid) bad(`${id}: a gridline is vertical or solid`);
-        const axes = await p.locator(`#ch-${id} .axtitle`).evaluateAll(ts => ts.every(t => getComputedStyle(t).textTransform !== "uppercase"));
-        if (!axes) bad(`${id}: an axis uses uppercase styling`);
-        const generated = await p.evaluate(async () => {
-          const calls = [], proto = CanvasRenderingContext2D.prototype, original = proto.fillText, draw = proto.drawImage; let plotPixels=0;
-          proto.fillText = function(t, ...args) { calls.push(t); return original.call(this, t, ...args); };
-          proto.drawImage = function(image,...args) {
-            if(image instanceof HTMLImageElement){const c=document.createElement("canvas");c.width=image.naturalWidth;c.height=image.naturalHeight;const x=c.getContext("2d");draw.call(x,image,0,0);const d=x.getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i])plotPixels++;}
-            return draw.call(this,image,...args);
-          };
-          try {
-            const out = await chartPNG(), im = await createImageBitmap(out.blob), c = document.createElement("canvas");
-            c.width=im.width; c.height=im.height; const x=c.getContext("2d"); x.drawImage(im,0,0);
-            const data=x.getImageData(0,0,c.width,c.height).data, bg=[...data.slice(0,4)]; let different=0;
-            for(let i=0;i<data.length;i+=4) if(Math.abs(data[i]-bg[0])+Math.abs(data[i+1]-bg[1])+Math.abs(data[i+2]-bg[2])>40) different++;
-            return { id:out.id, type:out.blob.type, size:out.blob.size, width:im.width, height:im.height, bg, different, plotPixels, text:calls.join(" ") };
-          }finally{proto.fillText=original;proto.drawImage=draw;}
-        });
-        const bg = theme === "dark" ? [22,26,31,255] : [255,255,255,255];
-        if (generated.id !== id || generated.type !== "image/png" || generated.size < 3000 || generated.width < 640 || generated.height < 300 || generated.different < 1000 || generated.plotPixels < 200 || generated.bg.join() !== bg.join()) bad(`${theme}/${id}: invalid or blank PNG ${JSON.stringify(generated)}`);
-        if (!generated.text.includes("Frontier Board") || !generated.text.includes(ASOF)) bad(`${id}: PNG omitted its snapshot footer`);
+    const sel = p.locator("#chartselect");
+    let exportedCount = 0;
+    if (!(await sel.count()) || !(await sel.isVisible())) {
+      bad("native grouped chart selector #chartselect is missing or hidden");
+    } else {
+      if (await p.locator("#jump:visible").count()) bad("legacy #jump chart strip is still visible");
+      const meta = await sel.evaluate(s => ({
+        tag: s.tagName,
+        groups: s.querySelectorAll("optgroup").length,
+        labeled: !!(s.getAttribute("aria-label") || s.getAttribute("aria-labelledby") || document.querySelector('label[for="chartselect"]')),
+        ids: [...s.querySelectorAll("option")].map(o => o.value),
+        allEnabled: [...s.querySelectorAll("option")].every(o => !o.disabled && !o.hidden)
+      }));
+      if (meta.tag !== "SELECT" || meta.groups < 2 || !meta.labeled) bad(`#chartselect is not a labelled native grouped select: ${JSON.stringify(meta)}`);
+      const ids = meta.ids;
+      const missingIds = EXPECTED_CHARTS.filter(id => !ids.includes(id));
+      if (ids.length !== EXPECTED_CHARTS.length || missingIds.length) bad(`#chartselect chart IDs mismatch (got ${ids.length}, missing ${JSON.stringify(missingIds)})`);
+      if (!meta.allEnabled) bad("API lens left one or more #chartselect options hidden or disabled");
+      await sel.focus();
+      if (await p.evaluate(() => document.activeElement?.id !== "chartselect")) bad("#chartselect cannot receive keyboard focus");
+      await p.click('#lens [data-v="sub"]');
+      const subState = await sel.evaluate((s, apiIds) => {
+        const opts = [...s.querySelectorAll("option")];
+        const apiHiddenOrDisabled = apiIds.every(id => { const o = opts.find(x => x.value === id); return !o || o.disabled || o.hidden; });
+        const nonApiAvailable = opts.filter(o => !apiIds.includes(o.value)).every(o => !o.disabled && !o.hidden);
+        return { apiHiddenOrDisabled, nonApiAvailable, value: s.value };
+      }, API_CHARTS);
+      if (!subState.apiHiddenOrDisabled || !subState.nonApiAvailable || API_CHARTS.includes(subState.value)) bad(`monthly-plan lens did not hide/disable API options cleanly: ${JSON.stringify(subState)}`);
+      await p.click('#lens [data-v="api"]');
+      if (await p.locator('#ch-ctx .legend i').count() !== 2 || !(await p.locator('#ch-ctx .legend').textContent()).includes('Grouped: open weights')) bad('missing ownership key for grouped context bars');
+      await p.selectOption("#chartselect", "efflevel");
+      if (!(await p.evaluate(() => { state.effLv = "max"; renderCharts(MODELS.filter(m => m.name === "Gemini 4 Neon")); const ok = state.effLv !== "max" && document.querySelector("#viewmodels").textContent.includes("Gemini 4 Neon"); renderCharts(filtered()); return ok; }))) bad("same-effort sidebar failed to follow available-level fallback");
+      for (const theme of ["light", "dark"]) {
+        await p.click(`.themesw [data-t="${theme}"]`);
+        for (const id of ids) {
+          await p.selectOption("#chartselect", id);
+          if ((await p.locator('#chartstage > .card:visible').count()) !== 1 || !(await p.locator("#ch-" + id).isVisible())) bad(`${id}: not the sole active panel`);
+          const grid = await p.locator(`#ch-${id} .gridline`).evaluateAll(ls => ls.every(l => l.getAttribute("y1") === l.getAttribute("y2") && getComputedStyle(l).strokeDasharray !== "none"));
+          if (!grid) bad(`${id}: a gridline is vertical or solid`);
+          const axes = await p.locator(`#ch-${id} .axtitle`).evaluateAll(ts => ts.every(t => getComputedStyle(t).textTransform !== "uppercase"));
+          if (!axes) bad(`${id}: an axis uses uppercase styling`);
+          const generated = await p.evaluate(async () => {
+            const calls = [], proto = CanvasRenderingContext2D.prototype, original = proto.fillText, draw = proto.drawImage; let plotPixels = 0;
+            proto.fillText = function(t, ...args) { calls.push(t); return original.call(this, t, ...args); };
+            proto.drawImage = function(image, ...args) {
+              if (image instanceof HTMLImageElement) { const c = document.createElement("canvas"); c.width = image.naturalWidth; c.height = image.naturalHeight; const x = c.getContext("2d"); draw.call(x, image, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) plotPixels++; }
+              return draw.call(this, image, ...args);
+            };
+            try {
+              const out = await chartPNG(), im = await createImageBitmap(out.blob), c = document.createElement("canvas");
+              c.width = im.width; c.height = im.height; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+              const data = x.getImageData(0, 0, c.width, c.height).data, bg = [...data.slice(0, 4)]; let different = 0;
+              for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 40) different++;
+              return { id: out.id, type: out.blob.type, size: out.blob.size, width: im.width, height: im.height, bg, different, plotPixels, text: calls.join(" ") };
+            } finally { proto.fillText = original; proto.drawImage = draw; }
+          });
+          const bg = theme === "dark" ? [22, 26, 31, 255] : [255, 255, 255, 255];
+          if (generated.id !== id || generated.type !== "image/png" || generated.size < 3000 || generated.width < 640 || generated.height < 300 || generated.different < 1000 || generated.plotPixels < 200 || generated.bg.join() !== bg.join()) bad(`${theme}/${id}: invalid or blank PNG ${JSON.stringify(generated)}`);
+          if (!generated.text.includes("Frontier Board") || !generated.text.includes(ASOF)) bad(`${id}: PNG omitted its snapshot footer`);
+        }
+        await p.selectOption("#chartselect", "effcost");
+        const [download] = await Promise.all([p.waitForEvent("download"), p.click("#download-chart")]);
+        const chunks = []; for await (const b of await download.createReadStream()) chunks.push(b); const png = Buffer.concat(chunks);
+        if (png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" || download.suggestedFilename() !== `frontier-board-effcost-${theme}.png`) bad("Download PNG did not download the active chart with its theme");
+        if (output) writeFileSync(join(output, `export-desktop-${theme}.png`), png);
+        await p.waitForFunction(() => !document.querySelector("#download-chart").disabled);
+        await shot(`desktop-effort-${theme}`);
+        await p.selectOption("#chartselect", "index"); await shot(`desktop-index-${theme}`);
       }
-      await p.click('#jump a[href="#ch-effcost"]');
-      const [download] = await Promise.all([p.waitForEvent("download"), p.click("#download-chart")]);
-      const chunks=[]; for await (const b of await download.createReadStream()) chunks.push(b); const png=Buffer.concat(chunks);
-      if (png.subarray(0,8).toString("hex") !== "89504e470d0a1a0a" || download.suggestedFilename() !== `frontier-board-effcost-${theme}.png`) bad("Download PNG did not download the active chart with its theme");
-      if (output) writeFileSync(join(output, `export-desktop-${theme}.png`), png);
-      await p.waitForFunction(() => !document.querySelector("#download-chart").disabled);
-      await shot(`desktop-effort-${theme}`);
-      await p.click('#jump a[href="#ch-index"]'); await shot(`desktop-index-${theme}`);
-    }
-    const colours = await p.evaluate(() => {
-      const all=effCands().map(m=>m.name); effChange(all); const before=all.map(effColor);
-      effChange([...all].reverse()); const reordered=all.map(effColor); effChange(effPreset("default"));
-      const groups=[...new Set(MODELS.map(m=>m.prov))].map(prov=>MODELS.filter(m=>m.prov===prov).map(modelColor));
-      return { stable:before.join()===reordered.join(), distinct:groups.every(g=>new Set(g).size===g.length), coloured:before.every(c=>c!=="var(--ink-3)"&&CSS.supports("color",c)) };
-    });
-    if (!colours.stable || !colours.distinct || !colours.coloured) bad(`model colours are unstable, duplicate or grey: ${JSON.stringify(colours)}`);
-    await p.setViewportSize({ width:390, height:844 });
-    await p.waitForTimeout(250);
-    for (const theme of ["light", "dark"]) {
-      await p.click(`.themesw [data-t="${theme}"]`);
-      await p.click('#jump a[href="#ch-effcost"]');
-      await p.evaluate(() => { state.cmp.pareto=true; renderEffLines(); });
-      const legend = await p.evaluate(async () => {
-        const expected=[...document.querySelectorAll("#c-effcost .effnums li")].map(e=>e.textContent.trim()), written=[];
-        const proto=CanvasRenderingContext2D.prototype, orig=proto.fillText; proto.fillText=function(t,...a){written.push(t);return orig.call(this,t,...a);};
-        try{const out=await chartPNG(); return {expected,text:written.join(" "),size:out.blob.size};}finally{proto.fillText=orig;}
+      exportedCount = ids.length;
+      const colours = await p.evaluate(() => {
+        const all = effCands().map(m => m.name); effChange(all); const before = all.map(effColor);
+        effChange([...all].reverse()); const reordered = all.map(effColor); cmpResetModels();
+        const groups = [...new Set(MODELS.map(m => m.prov))].map(prov => MODELS.filter(m => m.prov === prov).map(modelColor));
+        return { stable: before.join() === reordered.join(), distinct: groups.every(g => new Set(g).size === g.length), coloured: before.every(c => c !== "var(--ink-3)" && CSS.supports("color", c)) };
       });
-      if (!legend.expected.length || !legend.expected.every(n=>legend.text.includes(n)) || !legend.text.includes("On the frontier")) bad(`${theme}: phone PNG omitted its numbered HTML key or frontier`);
-      const fits = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector("#chartstage").getBoundingClientRect().right <= innerWidth);
-      if (!fits) bad(`${theme}: phone chart workspace overflows`);
-      await shot(`phone-effort-${theme}`);
-      await p.click("#ch-effcost .cmpopen"); await shot(`phone-models-${theme}`);
-      await p.keyboard.press("Escape");
-      if (await p.locator("#cmp").isVisible()) bad("Escape did not close the model sheet");
+      if (!colours.stable || !colours.distinct || !colours.coloured) bad(`model colours are unstable, duplicate or grey: ${JSON.stringify(colours)}`);
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.waitForTimeout(250);
+      for (const theme of ["light", "dark"]) {
+        await p.click(`.themesw [data-t="${theme}"]`);
+        await p.selectOption("#chartselect", "effcost");
+        await p.evaluate(() => { state.cmp.pareto = true; renderEffLines(); });
+        const legend = await p.evaluate(async () => {
+          const expected = [...document.querySelectorAll("#c-effcost .effnums li")].map(e => e.textContent.trim()), written = [];
+          const proto = CanvasRenderingContext2D.prototype, orig = proto.fillText; proto.fillText = function(t, ...a) { written.push(t); return orig.call(this, t, ...a); };
+          try { const out = await chartPNG(); return { expected, text: written.join(" "), size: out.blob.size }; } finally { proto.fillText = orig; }
+        });
+        if (!legend.expected.length || !legend.expected.every(n => legend.text.includes(n)) || !legend.text.includes("On the frontier")) bad(`${theme}: phone PNG omitted its numbered HTML key or frontier`);
+        const fits = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector("#chartstage").getBoundingClientRect().right <= innerWidth);
+        if (!fits) bad(`${theme}: phone chart workspace overflows`);
+        await shot(`phone-effort-${theme}`);
+        await p.click("#ch-effcost .cmpopen"); await shot(`phone-models-${theme}`);
+        await p.keyboard.press("Escape");
+        if (await p.locator("#cmp").isVisible()) bad("Escape did not close the model sheet");
+      }
+      await p.evaluate(() => { state.q = "no-such-model"; secGo("index"); });
+      if (!(await p.locator("#c-index .empty").isVisible())) bad("the empty-chart regression did not produce an empty filtered chart");
+      const empty = await p.evaluate(async () => { const r = await chartPNG(); return { id: r.id, size: r.blob.size }; });
+      if (empty.id !== "index" || empty.size < 1000) bad("empty chart export failed");
     }
-    await p.evaluate(() => { state.q="no-such-model"; secGo("index"); });
-    if (!(await p.locator("#c-index .empty").isVisible())) bad("the empty-chart regression did not produce an empty filtered chart");
-    const empty = await p.evaluate(async () => {const r=await chartPNG();return {id:r.id,size:r.blob.size};});
-    if (empty.id !== "index" || empty.size < 1000) bad("empty chart export failed");
     await p.close();
-    console.log(`${ids.length} chart types exported in both themes; desktop/phone visual regressions checked${output ? `; screenshots: ${output}` : ""}`);
+    console.log(`${exportedCount} chart types exported in both themes; desktop/phone visual regressions checked${output ? `; screenshots: ${output}` : ""}`);
   }
 
   console.log(`${rows} board rows · ${nm} models · ${nPlans} plans · ASOF ${asof}`);

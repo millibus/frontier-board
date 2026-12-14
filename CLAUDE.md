@@ -9,7 +9,7 @@ Single-page LLM board built around subscriptions: what a monthly plan costs, whi
   - `asof` is the date of the newest data in that column, not the date the column was created. Bump it whenever you add or change a row from a newer source, e.g. a vendor's launch table or a new Artificial Analysis run. Use `"D Mon YYYY"` (optionally followed by ` · note`), or `"Mon YYYY"` / `"Mon–Mon YYYY"` (read as the last day of the last month) when the day is unknown, or `"undated"` if the source publishes no date. Anything else, including an impossible day like `31 Sep`, fails the check.
   - When a column starts mixing several vendors' tables, change `src` to "Vendor comparison tables".
 - `MODELS`: one entry per model: `name`, `prov`, `tier` (frontier/challenger/legacy), `open`, `rel` (YYYY-MM-DD), `note`, and `s`, the scores map.
-  - The Archive is computed on load, not stored: a model stays in view while its Index score reaches the 30th-best on the board, a listed plan includes it, its Index score reaches the 10th-best among open-weights models, or it was released in the 30 days up to `ASOF`. Everything else shows under an Archive tier chip that is off by default. Never delete a model to shorten the list, and don't set `tier` to `"archive"` by hand; the rule and its thresholds live in the `ARCHIVE` block in index.html, and a change to them needs a `feature` changelog entry and the same change here and in AGENTS.md.
+  - The Archive is computed on load, not stored: a model stays in view while it is in `BOARD_PINS` (Qwen4 35B A3B), its Index score reaches the 30th-best on the board, a listed subscription includes it, its Index score reaches the 10th-best among open-weights models, or it was released in the 30 days up to `ASOF`. Everything else shows under an Archive tier chip that is off by default. Never delete a model to shorten the list, and don't set `tier` to `"archive"` by hand; the rule and its thresholds live in the `ARCHIVE` block in index.html, and a change to them needs a `feature` changelog entry and the same change here and in AGENTS.md.
 - `EFFORT`: per-model reasoning-effort rows: `[level, index, cost per task, tok/s, TTFT s]`. The first row must match the model's `aaii` and `costTask`. Leave out GPT-6 Luna's non-reasoning (`none`) row even when Artificial Analysis publishes one; the owner asked for it off the board.
 - `PRICES`: per-model `{in, out, cr, note}` in $ per 1M tokens.
 - `PLAN_ASOF`, `PLAN_FAMILIES`, `PLANS`: the subscription data. All of it is vendor-reported: read it from the vendor's own pricing, help and docs pages, never from news or comparison sites, and bump `PLAN_ASOF` to the day the pages were read.
@@ -60,7 +60,8 @@ When a change goes through a pull request, the Codex review bot reviews it autom
 
 ```
 node scripts/check-data.mjs    # data consistency, no dependencies
-node scripts/smoke.mjs         # headless Chromium: all five tabs, the Subscriptions tab and pricing lens, no errors, header matches data (CHROMIUM_PATH=/usr/bin/google-chrome on the box)
+node scripts/smoke.mjs         # four tabs, footer Sources view, comparison charts, pricing and exports
+node scripts/test-aa-tasks.mjs # AA snapshot integrity and chart source parity
 ```
 
 - `check-data.mjs` fails on:
@@ -76,13 +77,13 @@ node scripts/smoke.mjs         # headless Chromium: all five tabs, the Subscript
 
   It warns on speed claims in notes that differ from the measured speed.
 - `smoke.mjs` uses the pre-installed playwright; do not run `playwright install`. It looks for `/opt/pw-browsers/chromium`, which doesn't exist on the shared box, so set `CHROMIUM_PATH` there: `CHROMIUM_PATH=/usr/bin/google-chrome node scripts/smoke.mjs`. It serves the repo over local HTTP and ignores blocked Google Fonts requests.
-- Both must pass. For visual changes, also screenshot the page in light and dark themes.
-- `.github/workflows/checks.yml` runs both checks on every pull request and every push to `main`. It installs `playwright-core` with `--no-save`, never runs `playwright install`, and uses the runner's Google Chrome. A PR whose `checks` run fails is not ready to merge. The workflow does not build or deploy anything; Pages still serves `main` as is. `node_modules/` is git-ignored; never commit it.
+- All three must pass. For visual changes, also screenshot the page in light and dark themes.
+- `.github/workflows/checks.yml` runs all three checks on every pull request and every push to `main`. It installs `playwright-core` with `--no-save`, never runs `playwright install`, and uses the runner's Google Chrome. A PR whose `checks` run fails is not ready to merge. The workflow does not build or deploy anything; Pages still serves `main` as is. `node_modules/` is git-ignored; never commit it.
 
 ## Conventions
 
 - Keep the file a complete standalone page: `<!doctype html>`, `<meta charset="utf-8">`, viewport meta, title in `<head>`.
 - Match the surrounding code style. Keep the light/dark theme tokens working.
 - Copyright: `© 2026 millibus. All rights reserved.` It appears in the page footer and the README. There is deliberately no LICENSE file; do not add one unless asked.
-- The page footer credits the data sources and links to the Sources tab. Keep it. When a new independent evaluator starts supplying scores, add it to the footer list and the README.
+- The page footer credits the data sources and links to the Sources view. Keep it. When a new independent evaluator starts supplying scores, add it to the footer list and the README.
 - `AGENTS.md` restates these rules as review guidelines for the Codex review bot. When you change a rule here, change it there too.
