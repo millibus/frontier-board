@@ -18,7 +18,7 @@
   --good:#1a7a4c; --warn:#8a5800; --bad:#b03a2e;
   --good-wash:#e6f3ec; --warn-wash:#f8f0dd; --bad-wash:#f9e9e6;
   --shadow:0 1px 2px rgba(14,17,22,.06), 0 8px 24px -12px rgba(14,17,22,.18);
-  --r:6px;
+  --r:10px;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
@@ -61,32 +61,31 @@ a{color:var(--accent-ink)}
 button:disabled{opacity:.45;cursor:not-allowed}
 
 .top{position:sticky;top:0;z-index:40;background:var(--surface);border-bottom:1px solid var(--line)}
-.top-in{max-width:1500px;margin:0 auto;padding:14px 22px 0;display:flex;flex-direction:column;gap:12px}
-.brandrow{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
-.brand{font-family:Archivo;font-weight:800;font-size:21px;line-height:1.5;letter-spacing:-.025em}
+.top-in{max-width:1500px;margin:0 auto;padding:0 22px;display:flex;align-items:center;gap:18px}
+.brand{font-family:Archivo,sans-serif;font-weight:800;font-size:20px;line-height:1.5;letter-spacing:-.035em;white-space:nowrap}
 .brand em{font-style:normal;color:var(--accent)}
-.asofrow{display:flex;align-items:flex-end;gap:8px;margin-top:-6px}
-#asofnote{margin:0;font-size:12px;max-width:none;min-width:0}
-#asoftog{flex:none;font-size:12px}
-.stamp{font-size:11px;color:var(--ink-2);letter-spacing:.04em;text-transform:uppercase}
-.stamp b{color:var(--ink);font-weight:600}
-.spacer{flex:1}
-.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+#snapshot{border:0;padding:6px 0;background:none;font:inherit;font-size:12px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+#snapshot:hover{color:var(--accent-ink)}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-right:auto}
 .tabs::-webkit-scrollbar{display:none}
 .tabs.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
-.tab{appearance:none;background:none;border:0;border-bottom:2px solid transparent;padding:9px 14px;
+.tab{appearance:none;background:none;border:0;border-bottom:2px solid transparent;padding:17px 12px;
   font:inherit;font-weight:500;color:var(--ink-2);cursor:pointer;white-space:nowrap}
 .tab:not(:disabled):hover{color:var(--ink)}
 .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
 
-.themesw{display:inline-flex;border:1px solid var(--line-2);border-radius:999px;overflow:hidden;background:var(--surface-2)}
+.themesw{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface-2);flex:none}
 .themesw button{appearance:none;border:0;background:none;font:inherit;font-size:12px;color:var(--ink-2);padding:3px 10px;cursor:pointer}
 .themesw button:not(:disabled):not([aria-pressed="true"]):hover{color:var(--ink)}
 .themesw button[aria-pressed="true"]{background:var(--ink);color:var(--surface);font-weight:500}
-.rail{display:block;background:var(--surface-2);border-bottom:1px solid var(--line);position:sticky;top:var(--topH,96px);z-index:30}
+.rail{display:block;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:var(--topH,96px);z-index:30}
 .rail-in{max-width:1500px;margin:0 auto;padding:10px 22px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .rail .chip,.rail .seg button{padding-left:8px;padding-right:8px;font-size:12px}
-@media (min-width:861px){#q{width:144px;min-width:0}#provsel{min-width:0;max-width:124px}}
+@media (min-width:861px){
+  .fg-find{min-width:135px;flex:1;max-width:280px}#q{width:100%;min-width:0}#provsel{min-width:0;max-width:160px}
+  .extra-filters{display:none}.rail.open .extra-filters{display:flex;flex-basis:100%;order:3;gap:18px}
+  .fg-lens{margin-left:auto}
+}
 .fg{display:flex;gap:5px;align-items:center}
 .fg > label,.fg > .flab{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600}
 .chip{appearance:none;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);
@@ -99,17 +98,28 @@ input[type=search],select{max-width:100%;
   font:inherit;font-size:13px;padding:4px 9px;border:1px solid var(--field);border-radius:var(--r);
   background:var(--surface);color:var(--ink);min-width:140px}
 .boardcols{display:none}.railmore{display:contents}
-html[data-tab="subs"] .rail .fg-model,html[data-tab="subs"] .rail .fg-lens,html[data-tab="subs"] .rail .count,html[data-tab="subs"] .rail .railtog{display:none!important}
-html[data-tab="subs"] .rail .railmore{display:contents!important}
-html[data-tab="src"] .rail,html[data-tab="subs"][data-has-plans] .rail{display:none}.railtog{display:none}.tagline{font-size:13px;color:var(--ink-2);margin:-8px 0 0}
-.count{margin-left:auto;font-size:12px;color:var(--ink-3);white-space:nowrap}
+html[data-tab="src"] .rail,html[data-tab="subs"] .rail{display:none}
+.count{font-size:12px;color:var(--ink-3);white-space:nowrap}
+html:not([data-tab="board"]) #jumpcompare,html[data-tab="board"] .rail:has(#jumpcompare:not([hidden])) .count{display:none}
+.rail.pinned .fg-model,.rail.pinned .fg-mine,.rail.pinned .count,.rail.pinned #railtog{display:none}
+.rail.pinned .railmore{display:contents}
+.rail.pinned .fg-lens{margin-left:auto}
+#pickscope{display:flex;align-items:center;gap:12px;font-size:13px;white-space:nowrap}
+#pickscope[hidden]{display:none}
+#opencharts{color:var(--accent-ink);font-weight:600}
+@media(max-width:520px){.rail.pinned .rail-in{justify-content:space-between}.rail.pinned .fg-lens{margin-left:0}#pickscope{gap:8px}}
+@media(max-width:380px){.rail.pinned .seg button,.rail.pinned .chip{font-size:11px;padding-inline:4px}#pickscope{font-size:11px;gap:6px}#opencharts{font-size:12px}}
+.rail .chip,.rail .seg,.boardtools .chip{border-radius:7px;border-color:var(--line)}
+.rail .chip,.rail .seg button{min-height:30px}
+.rail .chip[aria-pressed="true"],.rail .chip[aria-expanded="true"],#picktog[aria-expanded="true"],#jumpcompare{color:var(--accent-ink);background:var(--accent-wash);border-color:transparent}
+#q{border-color:var(--line);background:var(--ground)}
 .count b{color:var(--ink);font-weight:600}
 
-main{max-width:1500px;margin:0 auto;padding:22px}
+main{max-width:1500px;margin:0 auto;padding:18px 22px}
 .panel{display:none}
 .panel.on{display:block}
 
-.tablewrap{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow-x:auto;box-shadow:var(--shadow)}
+.tablewrap{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow-x:auto}
 table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 thead th{background:var(--surface-2);
   font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);font-weight:600;
@@ -161,7 +171,7 @@ tbody tr.open > td{background:var(--accent-wash)}
 .badge.open{background:var(--open-wash);color:var(--open-ink);border-color:var(--open)}
 .badge.pro{background:var(--accent-wash);color:var(--accent-ink);border-color:var(--accent)}
 
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;box-shadow:var(--shadow)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px}
 .card + .card{margin-top:18px}
 .cardhead{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:4px}
 .cardhead h2{font-size:16px;letter-spacing:-.015em}
@@ -206,9 +216,7 @@ svg{display:block;max-width:100%;height:auto}
 .bhead h3{font-size:14.5px;letter-spacing:-.01em}
 .bmeta{font-size:11.5px;color:var(--ink-3)}
 .bsub{font-size:12px;color:var(--ink-2);margin:4px 0 12px;max-width:60ch}
-.warnbox{background:var(--warn-wash);border-left:3px solid var(--warn);padding:8px 12px;border-radius:0 var(--r) var(--r) 0;
-  font-size:12.5px;color:var(--ink);margin:10px 0 12px}
-.warnbox b{color:var(--warn)}
+
 
 
 .covwrap{container-type:inline-size;overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
@@ -241,10 +249,48 @@ table.cov tr:hover th.cm{background:var(--surface-2)}
   --s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;--s6:#2eb84a;--s7:#9085e9;--s8:#e66767}}
 :root[data-theme="dark"]{--e0:#77818d;--e1:#2d6dc2;--e2:#4f97e8;--e3:#8cc0f5;--e4:#b3a6f2;--e5:#ece8ff;--e6:#f5b8e6;
   --s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;--s6:#2eb84a;--s7:#9085e9;--s8:#e66767}
-.jump{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
-.jump a{font-size:12.5px;text-decoration:none;color:var(--ink-2);border:1px solid var(--line-2);background:var(--surface);
-  border-radius:999px;padding:3px 11px}
-.jump a:hover{color:var(--ink);border-color:var(--ink-3)}
+.hm-bar,.hm-groups,.hm-legend,.hm-scale,.hm-bh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hm-bar{gap:10px 16px;margin-bottom:12px}.hm-groups{gap:5px}
+.hm-groups .chip{border-radius:7px;padding:5px 10px;font-size:12px}
+#heatmap{padding:12px 14px;--hm-a:40%;--hm-b:6%}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #heatmap{--hm-a:48%;--hm-b:8%}}
+:root[data-theme="dark"] #heatmap{--hm-a:48%;--hm-b:8%}
+.hm-legend{gap:6px 12px;font-size:11.5px;color:var(--ink-2);margin-bottom:10px}
+.hm-legend .q{margin:0 4px 0 0}.hm-meta{margin-left:auto}
+.hm-scale i{width:60px;height:8px;border-radius:4px;background:linear-gradient(to right,color-mix(in srgb,var(--accent) var(--hm-b),var(--surface)),color-mix(in srgb,var(--accent) calc(var(--hm-a) + var(--hm-b)),var(--surface)))}
+.hm-wrap{overflow:auto;max-height:max(300px,calc(100dvh - var(--topH,96px) - var(--railH,52px) - 115px));border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overscroll-behavior-x:contain;scroll-padding:44px 0 0 var(--hm-first,172px)}
+table.hm-tab{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:12px}
+table.hm-tab thead th{position:sticky;top:0;z-index:3;background:var(--surface-2);border-bottom:1px solid var(--line-2);padding:5px 6px;font-size:11px;letter-spacing:0;text-transform:none;white-space:nowrap;vertical-align:middle}
+table.hm-tab th.hm-m{position:sticky;left:0;z-index:2;text-align:left;padding:6px 10px;border-right:1px solid var(--line-2);min-width:136px;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.hm-tab thead th.hm-m{z-index:5}
+table.hm-tab tbody th.hm-m{background:var(--surface);border-bottom:1px solid var(--line);font-weight:600}
+table.hm-tab tbody tr:hover th.hm-m{background:var(--surface-2)}
+.hm-bh{justify-content:flex-end;gap:2px;flex-wrap:nowrap}
+.hm-sort{display:inline-flex;align-items:center;gap:3px;font-weight:600;color:inherit;padding:3px 2px}
+.hm-sort:hover,table.hm-tab thead th[data-active]{color:var(--accent-ink)}
+.hm-open{appearance:none;border:0;background:none;color:var(--ink-3);cursor:pointer;padding:4px;display:grid;place-items:center;border-radius:4px}
+.hm-open:hover,.hm-open:focus-visible{color:var(--accent-ink);background:var(--accent-wash)}
+table.hm-tab tbody td.hm-c{position:relative;padding:5px 13px 5px 7px;min-width:64px;text-align:right;white-space:nowrap;font-family:"IBM Plex Mono",ui-monospace,monospace;border-bottom:1px solid var(--line);border-left:1px solid var(--line);color:var(--ink);background:color-mix(in srgb,var(--accent) calc(var(--h,0) * var(--hm-a) + var(--hm-b)),var(--surface))}
+table.hm-tab tbody td.hm-c.best{font-weight:600}
+table.hm-tab tbody td.hm-c.na{background:var(--surface);color:var(--ink-3)}
+table.hm-tab td.hm-c:is(:hover,:focus-visible){outline:2px solid var(--ink);outline-offset:-2px}
+table.hm-tab td.hm-c .q{position:absolute;top:4px;right:4px;width:5px;height:5px;margin:0;box-shadow:0 0 0 1px var(--surface)}
+#benchranks.single > :not(.bgrid:has(.hm-target)),#benchranks.single .bgrid > :not(.hm-target){display:none}
+#benchranks.single > .bgrid{grid-template-columns:minmax(0,1fr);max-width:1000px}
+#benchranks .card:not(.hm-target) .rankkey{display:none}
+.hm-target .rankkey{margin:8px 0 12px;gap:6px 12px}
+.hm-target .bhead .bmeta{display:none}
+.card:not(.hm-target) .rank-source{display:none}
+#benchranks .card[id^="bench-card-"]{scroll-margin-top:calc(var(--topH,96px) + var(--railH,52px) + 16px)}
+@media(max-width:700px){
+  #heatmap{padding:10px}.hm-bar{gap:8px}.hm-groups{display:grid;grid-template-columns:repeat(3,1fr);width:100%}.hm-groups .chip{min-height:32px;padding:4px}
+  .hm-legend{gap:4px 9px;font-size:11px}.hm-meta{margin-left:0}
+  table.hm-tab th.hm-m{max-width:124px;min-width:104px;padding:6px 7px;font-size:11.5px}
+  .hm-open{width:28px;height:28px}
+}
+.srchead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.srchead h2{font-size:18px;letter-spacing:-.02em}
+#foot-src[aria-current="page"]{color:var(--ink);font-weight:600}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(430px,100%),1fr));gap:18px;margin-top:18px;align-items:start}
 .grid2 > .card{margin-top:0}
 .grid2 + .card{margin-top:18px}
@@ -365,9 +411,9 @@ details.changes summary b{color:var(--ink);font-weight:600}
 .ctag.add{color:var(--good);border-color:var(--good);background:var(--good-wash)}
 .ctag.rescale{color:var(--warn);border-color:var(--warn);background:var(--warn-wash)}
 .ctag.data{color:var(--accent-ink);border-color:var(--accent);background:var(--accent-wash)}
-.srcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.srcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:8px;align-items:start}
 .srccard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
-.srccard h3{font-size:13.5px;margin-bottom:6px}
+.srccard summary{cursor:pointer;font-size:13px;font-weight:500}.srccard[open] summary{margin-bottom:8px}
 .srccard p{margin:0 0 8px;font-size:12.5px;color:var(--ink-2)}
 .srccard a{font-size:12px;word-break:break-word}
 .prose{max-width:72ch}
@@ -389,7 +435,7 @@ td .pl{font-family:"IBM Plex Sans",sans-serif;font-size:12px;color:var(--ink-3);
 .sbchips{display:flex;gap:6px;flex-wrap:wrap}
 .sbchips .chip .eff{font-family:"IBM Plex Mono",monospace;font-size:11px;color:inherit;opacity:.9}
 .legend .ringk{background:none;border:1.5px solid var(--ink);border-radius:50%;width:10px;height:10px}
-.sbh{font-size:16px;letter-spacing:-.015em;margin:26px 0 4px}
+
 .sbmodels{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin:4px 0 6px}
 .sbmodels i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .sbmodels .note{flex-basis:100%;margin:0}
@@ -405,7 +451,19 @@ td .pl{font-family:"IBM Plex Sans",sans-serif;font-size:12px;color:var(--ink-3);
 #plantab .have[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:var(--surface)}
 #plantab tr.fam0 td{border-top:1px solid var(--line-2)}
 .detbox .dsrc{grid-column:1/-1;font-size:12px;color:var(--ink-3)}
-#p-subs .sb-h{font-size:22px;letter-spacing:-.02em}
+#p-subs .sb-h{font-size:18px;letter-spacing:-.02em;margin-right:auto}
+#sb-ask .cardhead{align-items:center;gap:8px}
+#sb-ask .chip{border-radius:7px;min-height:32px}
+#sbpickb[aria-expanded="true"]{background:var(--accent-wash);color:var(--accent-ink)}
+#sbpickbox{margin:12px 0;padding-block:8px;border-block:1px solid var(--line)}
+#sbsum{margin:8px 0 0}#sbsum:empty{display:none}
+.sb-caption{display:flex;justify-content:space-between;align-items:baseline;gap:6px 16px;flex-wrap:wrap;margin-bottom:10px;font-size:13px}
+.sb-caption b{font-weight:600}.sb-caption .guide[open]{flex-basis:100%}
+#sbd-all{scroll-margin-top:calc(var(--topH,60px) + 12px);margin-top:16px}
+#plantab .cmpb{padding:4px 7px;font-size:11px}
+#plantab th:first-child,#plantab tr[data-plan] td:first-child{white-space:nowrap;width:1%}
+#plantab .have{margin-right:6px;vertical-align:middle}
+#plantab .cmpb{vertical-align:middle}
 #p-subs .sb-ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 16px}
 #p-subs .sb-seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px}
 #p-subs .sb-seg button{appearance:none;border:0;background:none;font:inherit;font-size:13px;font-weight:500;color:var(--ink-2);padding:5px 13px;border-radius:999px;cursor:pointer;white-space:nowrap}
@@ -413,8 +471,7 @@ td .pl{font-family:"IBM Plex Sans",sans-serif;font-size:12px;color:var(--ink-3);
 #p-subs .sb-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .sb-card{border:1px solid var(--line);border-radius:var(--r);padding:16px 16px 14px;display:flex;flex-direction:column;gap:10px;min-width:0;background:var(--surface)}
 .sb-card.win{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-.sb-card .sb-lab{font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
-.sb-card.win .sb-lab{color:var(--accent-ink)}
+.sb-card .sb-meter{flex:none}
 .sb-card h3{font-size:16px;letter-spacing:-.01em}
 .sb-card h3 .prov{font:400 12px "IBM Plex Sans",sans-serif;color:var(--ink-3);margin-left:6px}
 .sb-card .sb-price{font:600 22px "IBM Plex Mono",monospace;letter-spacing:-.02em}
@@ -424,7 +481,7 @@ td .pl{font-family:"IBM Plex Sans",sans-serif;font-size:12px;color:var(--ink-3);
 .sb-card .sb-top span{font-size:12px;color:var(--ink-3)}
 .sb-card .sb-ix{text-align:right;flex:none}
 .sb-card .sb-ix b{font:600 26px "IBM Plex Mono",monospace;color:var(--accent-ink)}
-.sb-card .sb-meta{font-size:12.5px;color:var(--ink-2);border-top:1px solid var(--line);padding-top:10px;flex:1}
+.sb-card .sb-meta{font-size:12.5px;color:var(--ink-2);flex:1}
 .sb-acts{display:flex;gap:6px;flex-wrap:wrap}
 .sb-btn{appearance:none;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);border-radius:5px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
 .sb-btn:not(:disabled):not([aria-pressed="true"]):hover{border-color:var(--ink-3);color:var(--ink)}
@@ -440,22 +497,17 @@ td .pl{font-family:"IBM Plex Sans",sans-serif;font-size:12px;color:var(--ink-3);
 .sb-row .pr{font:600 13px "IBM Plex Mono",monospace}
 .sb-row .mdl{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sb-ixm{display:flex;align-items:center;gap:8px}
-.sb-ixm b{font:600 13px "IBM Plex Mono",monospace;width:22px;text-align:right}
+.sb-ixm b{font:600 13px "IBM Plex Mono",monospace;min-width:34px;text-align:right}
 .sb-meter{flex:1;height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden}
 .sb-meter i{display:block;height:100%;border-radius:3px;background:var(--accent)}
 .sb-meter.met i{background:var(--ink-3)}
 .thbtn,.rowbtn{appearance:none;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;letter-spacing:inherit;text-transform:inherit}.thbtn:focus-visible,.rowbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}.rowbtn{font-weight:inherit;display:inline-flex;align-items:baseline;gap:4px}.rowbtn .chev{font-size:10px;color:var(--ink-3);width:9px;display:inline-block}.pl.reach{color:var(--ink-2);font-weight:500}.reachv{font-size:11.5px;color:var(--ink-2);margin-right:10px;font-weight:400}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .covdet td{padding:0!important}.covlist{position:sticky;left:0;width:min(1352px,calc(100vw - 84px));max-width:100cqw;box-sizing:border-box;list-style:none;margin:0;padding:8px 12px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:2px 24px;font-size:12.5px;text-align:left}.covlist li,.covlist li *{white-space:normal;overflow-wrap:anywhere}.covlist li{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:5px 0;border-bottom:1px solid var(--line)}.covlist .v{font-weight:600}.covlist .pv,.covlist a{grid-column:1/-1;font-size:11.5px;color:var(--ink-3)}.covlist a{color:var(--accent-ink)}
 .jumps{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;font-size:13px;color:var(--ink-2);margin:0 0 22px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}.jumps a{color:var(--accent-ink);font-weight:500}
-#caveats-h,#srclist-h,#planlist-h{scroll-margin-top:calc(var(--topH,96px) + 16px)}
+#src-h,#srclist-h,#planlist-h{scroll-margin-top:calc(var(--topH,96px) + 16px)}
 .archnote{font-size:13px;color:var(--ink-2);margin-top:10px;padding:10px 14px;border:1px dashed var(--line);border-radius:8px;background:var(--surface-2)}.archnote:empty{display:none}.linkbtn{appearance:none;border:0;background:none;padding:0;font:inherit;font-weight:500;color:var(--accent-ink);cursor:pointer;text-decoration:underline;text-underline-offset:2px}.linkbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
 .sb-more-b{appearance:none;display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:var(--surface-2);color:var(--accent-ink);font:inherit;font-size:13px;font-weight:500;padding:10px 14px;cursor:pointer}
-#p-subs .sb-foot{max-width:none;margin:10px 0 0;font-size:12.5px}
-#p-subs .sb-foot:empty{display:none}
-#p-subs .sb-foot button{appearance:none;border:0;background:none;padding:0;font:inherit;color:var(--accent-ink);text-decoration:underline;cursor:pointer}
-#sb-mine{margin-top:16px;padding:14px 20px}
-.sb-minehead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.sb-minehead .cmpctx{margin:0;flex:1;min-width:240px;font-size:13px}
+
 details.sb-more{border-top:1px solid var(--line)}
 details.sb-more:last-of-type{border-bottom:1px solid var(--line)}
 details.sb-more>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:14px 4px}
@@ -466,7 +518,7 @@ details.sb-more>summary b{font:600 15px Archivo,sans-serif;letter-spacing:-.01em
 details.sb-more>summary span{font-size:12.5px;color:var(--ink-3)}
 details.sb-more>summary:hover b{color:var(--accent-ink)}
 details.sb-more[open]{padding-bottom:18px}
-#p-subs .sbh{margin:28px 0 6px}
+
 .sb-tray{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;max-width:calc(100% - 32px);
   background:var(--ink);color:var(--surface);border-radius:10px;padding:8px 10px 8px 16px;box-shadow:var(--shadow);font-size:13px}
 .sb-tray[hidden]{display:none}
@@ -507,9 +559,21 @@ details.sb-more[open]{padding-bottom:18px}
 #sbgrid.bya .gmore .gp,#sbgrid.bya .gp:has(.sb-eff){flex-direction:column}
 #sbgrid.bya .gp:has(.sb-eff) .gpv,#sbgrid.bya .gmore .gpv{text-align:left}
 html.sblock{overflow:hidden}
+#sbgrid > .gmore{grid-column:1/-1;margin-top:12px}
+#sbgrid > .gmore > summary{cursor:pointer;font-weight:600;color:var(--accent-ink);padding:4px 0}
+#sbgrid .gmore-grid{display:grid;margin-top:4px;overflow-x:visible}
 body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 @media (max-width:860px){
   #p-subs .sb-cards{grid-template-columns:1fr}
+  #sb-ask{padding:14px}#p-subs .sb-h{flex-basis:100%}
+  #p-subs .sb-card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;padding:12px}
+  .sb-card .sb-price{font-size:16px}.sb-card .sb-price small,.sb-card h3 .prov{display:block;margin:0}
+  .sb-card .sb-top,.sb-card .sb-meter,.sb-card .sb-meta,.sb-card .sb-acts{grid-column:1/-1}
+  .sb-card .sb-top{padding-top:5px}.sb-card .sb-ix b{font-size:20px}
+  #plantab:not(.full) tr[data-plan] .have{display:block;margin:0 auto 4px}
+  #plantab:not(.full) tr[data-plan] td:first-child{width:68px;text-align:center}
+  #plantab:not(.full) .cmpb{min-height:32px}
+  #plantab:not(.full) .rowbtn{overflow-wrap:anywhere;min-width:0}
   .sb-row{grid-template-columns:20px minmax(0,1fr) auto;grid-template-areas:"rk nm pr" "rk ix ix" "rk md md" "rk ac ac";row-gap:6px}
   .sb-row .rk{grid-area:rk;align-self:start}.sb-row .nm{grid-area:nm}.sb-row .pr{grid-area:pr;justify-self:end}.sb-row .sb-ixm{grid-area:ix}.sb-row .mdl{grid-area:md}.sb-row .sb-acts{grid-area:ac}
   .sbl{flex-basis:100%}
@@ -563,7 +627,66 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
   .cmp.open .picklist h4{margin:14px 6px 4px;font-size:11px}
   .cmp.open .picklist i{width:12px;height:12px}
 }
+/* Board comparison: one model per row, independently scaled metrics. */
+#compare{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 20px}
+.boardtools{display:flex;align-items:center;gap:10px}
+.boardtools h2,#comparetog{font:700 16px Archivo,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+#comparetog,.comparemodel button{color:inherit;cursor:pointer;background:none;padding:0;border:none}
+#comparetog::after{content:"⌄";margin-left:7px;color:var(--ink-3);display:inline-block;vertical-align:2px}
+#comparetog[aria-expanded="false"]::after{transform:rotate(-90deg);vertical-align:0}
+#comparelimit,.metrichead select{font-size:12px;font-weight:500;min-width:0;border-color:var(--line);border-radius:6px;cursor:pointer;color:var(--ink-2)}
+.comparehint,.key,#comparison small,#clearcompare,.guide{font-size:12px;color:var(--ink-2)}
+.comparehint{margin-left:auto}.guide summary{cursor:pointer}.guide p{margin-top:8px}
+#compare:has(#comparetog[aria-expanded="false"]) .boardtools>:not(#comparetog){display:none}
+#comparison small{display:block;margin-top:6px}
+.compareline{display:grid;grid-template-columns:minmax(168px,.8fr) repeat(3,minmax(0,1fr));gap:clamp(14px,3vw,48px);align-items:center;min-height:29px;font-size:13px;font-weight:500}
+.compareline:not(.metrichead):hover{background:var(--surface-2)}
+.comparemodel{display:flex;align-items:center;overflow-wrap:anywhere}
+.comparemodel button{color:var(--ink-2);font:inherit;font-size:16px;padding:0 8px 0 2px}
+.metrichead{margin:8px 0 4px;font-size:12px;color:var(--ink-2)}
+.metrichead select{justify-self:start;field-sizing:content;padding:4px 2px;background:var(--surface);border-color:transparent;margin-left:-5px}
+.metrichead select:hover{border-color:var(--line-2)}
+.meter{display:flex;align-items:center;justify-content:flex-end;gap:6px;font:500 12px "IBM Plex Mono",monospace}
+.meter span{min-width:68px;text-align:right;white-space:nowrap}
+.meter>i{flex:1;background:var(--surface-2);height:9px;border-radius:3px}
+.meter>i>i{display:block;background:var(--accent);height:100%;border-radius:inherit}
+.meter:nth-child(3)>i>i{background:#179e91}.meter:nth-child(4)>i>i{background:#8972d8}
+.rankings{margin:18px 0 10px}.rankings h2{margin-right:auto}
+.key{margin-right:8px}.key i{margin:0 3px 0 8px}
+#board > thead th{font-size:12px;letter-spacing:0;text-transform:none}
+#board th:not([data-active]) .arw{opacity:0}#board th:hover .arw{opacity:1}
+#board > tbody > tr[data-m] > td{padding-block:9px;font-size:12.5px}
+#board .mname{font-size:13px}#board .rowbtn:hover{color:var(--accent-ink)}
+.openmark{font-size:11px;color:var(--open-ink)}.comparecheck{margin:0;accent-color:var(--accent);cursor:pointer;width:15px;height:15px;flex:none}
+#board tr:has(.comparecheck:checked)>td,#board > tbody > tr:has(.comparecheck:checked)>td:nth-child(2){background:var(--accent-wash)}
+#board td .pl.reach{display:block;font-size:11px}
+#board .arw{display:inline-block;width:0;overflow:visible}
+#board th[data-active]{color:var(--accent-ink)}
+
+@media(max-width:1200px){
+  #plancols{display:inline-flex;margin-bottom:10px;min-height:36px;align-items:center}
+  #plantab:not(.full)>thead th:nth-child(n+8),#plantab:not(.full) tr[data-plan]>td:nth-child(n+8){display:none}
+}
+@media(max-width:960px){
+  #plantab:not(.full)>thead th:nth-child(n+7),#plantab:not(.full) tr[data-plan]>td:nth-child(n+7){display:none}
+  #plantab:not(.full) .mname{display:grid;grid-template-columns:7px minmax(0,1fr);gap:2px 5px}
+  #plantab:not(.full) .mname .prov{grid-column:2;margin-left:13px;overflow-wrap:anywhere}
+  #plantab:not(.full) .rowbtn{overflow-wrap:anywhere;min-width:0}
+}
+@media(min-width:701px) and (max-width:1040px){
+  #board:not(.full) .mname{display:grid;grid-template-columns:auto auto 1fr;gap:0 7px}
+  #board:not(.full) .prov{grid-column:2/-1;font-size:11px}
+  #board:not(.full) td .pl{display:block;margin:0;white-space:normal;max-width:135px;margin-left:auto}
+  #board:not(.full)>thead th,#board:not(.full)>tbody>tr[data-m]>td{padding-inline:7px}
+  .meter span{min-width:50px}
+}
+@media(min-width:701px) and (max-width:865px){
+  #board:not(.full)>thead th:nth-last-child(-n+2),#board:not(.full)>tbody>tr[data-m]>td:nth-last-child(-n+2){display:none}
+}
+@media(max-width:1100px){.rail-in{gap:6px}.rail .chip,.rail .seg button{padding-inline:6px}#tierchips{gap:3px}.top-in{gap:8px}.tab{padding-inline:8px}}
 @media (max-width:860px){
+  .top-in{flex-wrap:wrap;padding-top:8px;gap:4px 14px}.tabs{order:1;flex-basis:100%}.tab{padding:9px 10px}
+  .themesw{margin-left:auto}.extra-filters{display:contents}
   .rail-in{gap:8px;padding-top:8px;padding-bottom:8px;flex-wrap:wrap}
   .fg-find{flex:1;min-width:0}.fg-find > label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.fg-find input{width:100%;min-width:0}
   .railtog{display:inline-flex;min-height:36px;align-items:center}
@@ -575,13 +698,15 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 @media (max-width:700px){
   main{padding:14px} .top-in,.rail-in,.foot{padding-left:14px;padding-right:14px}
   .top-in{gap:8px;padding-top:10px}
-  .tagline{margin:2px 0 0}
-  #asofnote{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  #asofnote.full{display:block}
-  .brandrow{column-gap:10px;row-gap:4px}
-  .spacer{display:none}
-  .themesw{order:1;margin-left:auto}
-  .brandrow > .stamp{order:2}
+  #compare{padding:10px 12px}.compareline{grid-template-columns:minmax(0,45fr) minmax(0,55fr);gap:10px;font-size:12px;min-height:30px}
+  .compareline>:nth-child(n+3),.key,.comparehint,#comparison small[data-col="3"]{display:none}
+  .meter span{min-width:58px}#comparelimit,#clearcompare{margin-left:auto}
+  .rankings{gap:6px;margin:12px 0 8px}.rankings .chip{padding:5px 8px;font-size:12px}
+  #board:not(.full) .mname{display:grid;grid-template-columns:18px minmax(0,1fr);gap:1px 5px}
+  #board:not(.full) .mname .prov{grid-column:2;font-size:11px}
+  #board:not(.full) .rowbtn{overflow-wrap:anywhere}#board:not(.full) .mine{grid-column:1;grid-row:2}
+  .comparecheck{height:18px;width:18px}
+  #snapshot{font-size:11px;margin-left:auto}#snapshot .total{display:none}.themesw{margin-left:0}
   .tab{padding:9px 10px;font-size:13.5px}
   .themesw button{padding:6px 8px}
   .seg button{min-height:36px;padding:6px 12px}
@@ -597,25 +722,38 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
   #board:not(.full) > thead th:not(.keep),#board:not(.full) > tbody > tr[data-m] > td:not(.keep){display:none}
   #board:not(.full) td .pl{display:block;margin-left:0;white-space:normal}
   #board:not(.full) td.keep{white-space:normal}
-  #board:not(.full) .mname{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:4px}#board:not(.full) .mname .prov{flex-basis:100%;margin-left:24px}
+  #board:not(.full)>thead th{font-size:11px}
+  #board:not(.full) td .eff{display:block;font-size:11px;margin:0}
+  #board:not(.full) tr[data-m] td:nth-child(2){width:44%}
   #board:not(.full) > thead th,#board:not(.full) > tbody > tr[data-m] > td{padding-left:6px;padding-right:6px}#board:not(.full) td.rk{width:18px}
   #p-subs .sb-seg{border-radius:12px}
   #plantab .have{width:34px;height:34px}
   #plantab:not(.full) > thead th:not(.keep),#plantab:not(.full) > tbody > tr[data-plan] > td:not(.keep){display:none}
   #plantab > thead th,#plantab > tbody > tr[data-plan] > td{padding-left:6px;padding-right:6px}
-  #plantab:not(.full) .mname{display:flex;flex-wrap:wrap;column-gap:4px}
-  #plantab:not(.full) .mname .prov{flex-basis:100%;margin-left:24px}
+  #plantab:not(.full) th:first-child{text-align:center}
   #plantab .thbtn{min-height:32px}
   .covlist{width:calc(100vw - 70px)}
   .covbtn{min-height:32px}
 }
+@media(min-width:540px) and (max-width:700px){
+  .compareline{grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.1fr))}
+  .compareline>:nth-child(3){display:flex}
+}
+@media(max-width:539px){#comparison small[data-col="2"]{display:none}}
+@media(max-width:480px){
+  .tabs{justify-content:space-between}.tab{padding-inline:3px;font-size:12.5px}
+  .tabs .tab{padding-inline:5px;font-size:clamp(10.5px,3.24vw,13px)}
+  .brand{font-size:17px}.themesw button{padding-inline:6px}
+}
+@media(max-width:335px){#snapshot{display:none}.themesw{margin-left:auto}.tab{font-size:11.5px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-.charttools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.charttools h2{font-size:18px;letter-spacing:-.02em}.charttools p{margin:2px 0 0;color:var(--ink-2);font-size:12px}
+.charttools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+#chartmissing{font-size:12px;color:var(--ink-2);margin:-4px 0 12px}
+#modelhelp:empty{display:none}
+#chartselect{min-width:0;max-width:340px;width:100%;min-height:36px;font-weight:500;cursor:pointer;margin-right:auto}
+.charttools label{font-size:12px;color:var(--ink-2);font-weight:600}
 .charttools button{white-space:nowrap;min-height:36px}
-#jump{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;border-bottom:1px solid var(--line-2);gap:0;padding-bottom:1px;margin-bottom:18px}
-#jump a{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 13px;white-space:nowrap;min-height:44px}
-#jump a[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--ink);font-weight:600;background:var(--accent-wash)}
+
 .chartwork{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;align-items:start}
 .chartstage{min-width:0}.chartstage > .card{margin:0;padding:20px 22px;box-shadow:none;min-height:360px}
 .chartstage .cardhead{margin-bottom:18px}.chartstage .cardhead .sub{max-width:76ch}
@@ -635,9 +773,9 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 .exportstatus{font-size:12px;color:var(--ink-2);margin:8px 0;min-height:18px}
 @media(max-width:1000px) and (min-width:701px){.chartwork{grid-template-columns:minmax(0,1fr) 270px}.chartstage > .card{padding:16px}}
 @media(max-width:700px){
-  .chartwork{display:block}.charttools{align-items:flex-start}.charttools h2{font-size:16px}.charttools p{max-width:26ch}
+  .chartwork{display:block}.charttools{gap:8px;margin-bottom:12px}.charttools label{position:absolute;clip-path:inset(50%)}
   .charttools button{font-size:12px;padding:7px 10px}.chartstage > .card{padding:16px 12px;min-height:300px}
-  #jump{margin-bottom:12px}#jump a{padding:10px;font-size:12px}.chartstage .cardhead{margin-bottom:12px;gap:10px}
+  .chartstage .cardhead{margin-bottom:12px;gap:10px}
   .chartaside{position:static;padding:0;border:0;max-height:none;overflow:visible}.chartaside > .asidehead,.chartaside > #viewmodels{display:none}
   .chartaside .cmp.open .cmpbody{padding:12px 14px 28px;gap:16px}.chartaside .cmp.open .pickbar{display:contents}
   .chartaside .cmp.open .picklist{max-height:none;margin-top:0}.chartaside .cmp.open .cmphead{flex-wrap:wrap}
@@ -651,124 +789,129 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 
 <header class="top">
   <div class="top-in">
-    <div class="brandrow">
-      <h1 class="brand">Frontier<em>·</em>Board</h1>
-      <span class="stamp">Snapshot <b id="asof">—</b> · <b id="nmodels">—</b> models · <b id="nbench">—</b> benchmarks</span>
-      <span class="spacer"></span>
-      <div class="themesw" role="group" aria-label="Colour theme">
-        <button type="button" data-t="light" aria-pressed="false" title="Light mode">☀︎ Light</button>
-        <button type="button" data-t="dark" aria-pressed="false" title="Dark mode">☾ Dark</button>
-        <button type="button" data-t="system" aria-pressed="false" title="Follow your device setting">Auto</button>
-      </div>
-      <span class="stamp" id="qkey">
-        <span class="badge ind">Independent</span>
-        <span class="badge ven">Vendor-run</span>
-        <span class="badge unv">Unverified</span>
-      </span>
-    </div>
-    <p class="tagline">Compare monthly AI plans, the models they include, and how those models score.</p>
-    <div class="asofrow"><p class="sub" id="asofnote"></p><button type="button" class="linkbtn" id="asoftog" aria-expanded="false" aria-controls="asofnote" hidden>More</button></div>
+    <h1 class="brand">Frontier<em>·</em>Board</h1>
     <div class="tabs" role="tablist" aria-label="Views">
-      <button type="button" class="tab" role="tab" id="t-board" aria-controls="p-board" data-p="board" aria-selected="true" tabindex="0">Board</button>
+      <button type="button" class="tab" role="tab" id="t-board" aria-controls="p-board" data-p="board" aria-selected="true" tabindex="0">Overview</button>
+      <button type="button" class="tab" role="tab" id="t-quad" aria-controls="p-quad" data-p="quad" aria-selected="false" tabindex="-1">Compare</button>
       <button type="button" class="tab" role="tab" id="t-subs" aria-controls="p-subs" data-p="subs" aria-selected="false" tabindex="-1">Subscriptions</button>
-      <button type="button" class="tab" role="tab" id="t-quad" aria-controls="p-quad" data-p="quad" aria-selected="false" tabindex="-1">Charts</button>
       <button type="button" class="tab" role="tab" id="t-bench" aria-controls="p-bench" data-p="bench" aria-selected="false" tabindex="-1">Benchmarks</button>
-      <button type="button" class="tab" role="tab" id="t-src" aria-controls="p-src" data-p="src" aria-selected="false" tabindex="-1">Sources &amp; caveats</button>
+
+    </div>
+    <button type="button" id="snapshot" title="Snapshot and change history"><span id="asof">—</span><span class="total"> · <span id="nmodels">—</span> models</span></button>
+    <div class="themesw" role="group" aria-label="Colour theme">
+      <button type="button" data-t="light" aria-pressed="false" aria-label="Light" title="Light mode">☀︎</button>
+      <button type="button" data-t="dark" aria-pressed="false" aria-label="Dark" title="Dark mode">☾</button>
+      <button type="button" data-t="system" aria-pressed="false" title="Follow your device setting">Auto</button>
     </div>
   </div>
 </header>
 
 <section class="rail" aria-label="Filters">
   <div class="rail-in">
-    <div class="fg fg-find fg-model"><label for="q">Find</label><input type="search" id="q" placeholder="model or provider"></div>
+    <div id="pickscope" hidden><button type="button" class="chip" id="editset" title="Edit selection in Overview"></button><button type="button" class="linkbtn" id="unpinset">Clear</button></div>
+    <div class="fg fg-find fg-model"><label class="vh" for="q">Find a model or provider</label><input type="search" id="q" placeholder="Model or provider"></div>
     <button type="button" class="chip railtog" id="railtog" aria-expanded="false" aria-controls="railmore">Filters</button>
     <div class="railmore" id="railmore">
-    <div class="fg fg-model" role="group" aria-labelledby="tierlab"><span class="flab" id="tierlab">Tier</span><span id="tierchips"></span></div>
+    <div class="fg fg-model" role="group" aria-label="Tier"><span id="tierchips"></span></div>
+    <div class="extra-filters fg-model">
     <div class="fg fg-model" role="group" aria-labelledby="wlab"><span class="flab" id="wlab">Weights</span><span id="wchips"></span></div>
     <div class="fg fg-model"><label for="provsel">Provider</label><select id="provsel"><option value="">All</option></select></div>
-    <div class="fg fg-lens"><span class="flab" id="lenslab">Pricing</span><span class="seg" id="lens" role="group" aria-labelledby="lenslab"><button type="button" data-v="sub" aria-pressed="true" title="Show what each model costs through a monthly subscription">Monthly plans</button><button type="button" data-v="api" aria-pressed="false" title="Show per-token API prices, as OpenRouter and the vendors' APIs charge them">API per 1M tokens</button></span></div>
+    </div>
+    <div class="fg fg-lens"><span class="seg" id="lens" role="group" aria-label="Pricing"><button type="button" data-v="sub" aria-pressed="true" title="Monthly subscription prices">Monthly plans</button><button type="button" data-v="api" aria-pressed="false" title="API price per million tokens">API / 1M</button></span></div>
     <div class="fg fg-mine"><button type="button" class="chip" id="minechip" aria-pressed="false"></button></div>
     </div>
-    <span class="count" aria-live="polite"><b id="shown">0</b> shown</span>
+    <span class="count" aria-live="polite"><b id="shown">0</b> <span id="shownunit">shown</span></span>
+    <button type="button" class="chip" id="jumpcompare" hidden></button>
   </div>
 </section>
 
 <main>
   <section class="panel on" id="p-board" role="tabpanel" aria-labelledby="t-board">
-    <h2 class="vh">Board</h2>
-    <div class="picks" id="picks"></div>
-    <details class="changes" id="changes"></details>
-    <button type="button" class="chip boardcols" id="boardcols" aria-pressed="false">Show every column</button>
+    <h2 class="vh">Overview</h2>
+    <section id="compare" aria-label="Model comparison">
+      <div class="boardtools">
+        <button type="button" id="comparetog" aria-expanded="true" aria-controls="comparison">Compare</button>
+        <select id="comparelimit" aria-label="Rows from the top of the rankings"><option value="3">Top 3</option><option value="5" selected>Top 5</option><option value="10">Top 10</option></select>
+        <button type="button" id="opencharts" class="linkbtn" hidden>View charts →</button>
+        <button type="button" id="clearcompare" class="linkbtn" hidden>Clear selection</button>
+        <span class="comparehint" id="comparehint"></span>
+      </div>
+      <div id="comparison"></div>
+    </section>
+    <div class="boardtools rankings">
+      <h2>Rankings</h2>
+      <span class="key"><i class="q ven"></i> Vendor <i class="q unv"></i> Unverified</span>
+      <button type="button" class="chip" id="picktog" aria-expanded="false" aria-controls="picks">Top picks</button>
+      <button type="button" class="chip" id="boardcols" aria-pressed="false" aria-controls="board">All columns</button>
+    </div>
+    <div class="picks" id="picks" hidden></div>
     <div class="tablewrap"><table id="board"><thead></thead><tbody></tbody></table></div>
     <p class="archnote" id="archnote" aria-live="polite"></p>
-    <p class="sub" style="margin-top:10px">Click any row to open every score that model has, each with its source and provenance. A dot beside a number means the figure is <span class="q ven" style="position:relative;top:-1px"></span> vendor-run or <span class="q unv" style="position:relative;top:-1px"></span> unverified rather than independently measured. <span id="boardlens"></span></p>
+    <details class="guide"><summary>Scores &amp; pricing</summary><p class="sub">Open a model for its sources. Unmarked scores are independent. <i class="q ven"></i> Vendor-reported · <i class="q unv"></i> Unverified. Bars start at zero and scale to the largest displayed value per metric. The model’s best Index may require a higher plan. <span id="boardlens"></span></p></details>
   </section>
 
 
   <section class="panel" id="p-subs" role="tabpanel" aria-labelledby="t-subs">
     <div class="card" id="sb-ask">
-      <div class="cardhead"><div><h2 class="sb-h">What can you spend a month?</h2>
-        <p class="sub">The smartest model each product gives you inside that budget, ranked by Artificial Analysis Index at the effort levels the plan offers. US list prices on monthly billing, before tax. Most recent vendor check: <span id="sbasof"></span>. See each plan for its source date.</p></div></div>
+      <div class="cardhead"><h2 class="sb-h">Monthly budget</h2>
+        <button type="button" class="chip" id="sbpickb" aria-expanded="false" aria-controls="sbpickbox">My plans</button>
+        <button type="button" class="chip" id="sball" aria-controls="sbd-all">All plans</button></div>
+      <p class="sub cmpctx" id="sbsum" aria-live="polite"></p>
+      <div id="sbpickbox" hidden>
+        <p class="sub">Your plans are saved in this browser and included in shared links.</p>
+        <div class="legend"><span><i style="background:var(--accent)"></i>Flat-rate</span><span><i style="background:var(--ink-3)"></i>Token-metered</span></div>
+        <div id="sbpick"></div>
+      </div>
       <div class="sb-ctl">
         <div class="sb-seg" id="sbbudget" role="group" aria-label="Monthly budget"></div>
         <button type="button" class="chip" id="sbflat" aria-pressed="true" title="Token-metered plans buy a dollar allowance spent at per-token prices rather than a rate limit">Flat-rate only</button>
       </div>
+      <div class="sb-caption">
+        <b>Highest Index per product</b>
+        <details class="guide"><summary>How it’s ranked</summary><p class="sub">Each product shows its highest-scoring plan within budget. Ties favor the cheaper tier. Index measures model performance, not usage allowance. US monthly list prices before tax · vendor check <span id="sbasof"></span>.</p></details>
+      </div>
       <div class="sb-cards" id="sbcards"></div>
       <div class="sb-list" id="sbshort"></div>
-      <p class="sub sb-foot" id="sbout"></p>
     </div>
 
-    <div class="card" id="sb-mine">
-      <div class="sb-minehead"><p class="sub cmpctx" id="sbsum"></p>
-        <button type="button" class="chip" id="sbpickb" aria-expanded="false" aria-controls="sbpickbox"></button></div>
-      <div id="sbpickbox" hidden>
-        <p class="sub" style="margin:10px 0 4px">Pick the plans you pay for. The Board then marks the models they include, and the In my plans filter narrows every tab to them. Your picks stay in this browser and travel in the link.</p>
-        <div class="legend" style="margin-bottom:6px"><span><i style="background:var(--accent)"></i>Flat-rate plan</span><span><i style="background:var(--ink-3)"></i>Token-metered plan</span></div>
-        <div id="sbpick"></div>
-      </div>
-    </div>
-
-    <h2 class="sbh">Go deeper</h2>
-    <details class="sb-more" id="sbd-ladder"><summary><b>Price against score, every plan</b><span>Which flat-rate plans no cheaper plan beats</span></summary>
+    <details class="sb-more" id="sbd-all"><summary><b>All plans</b><span>Compare tiers, limits and models</span></summary>
+    <button type="button" class="chip boardcols" id="plancols" aria-pressed="false" aria-controls="plantab">Show every column</button>
+    <div class="tablewrap"><table id="plantab"><thead></thead><tbody></tbody></table></div>
+    <details class="guide"><summary>Column definitions</summary><p class="sub">Index is the best measured score at the plan’s available settings. API break-even divides the monthly fee by the API cost of one Index task at that setting. Flat-rate plans use rate limits or credits. Metered plans spend a dollar allowance at token rates.</p></details>
+    </details>
+    <details class="sb-more" id="sbd-ladder"><summary><b>Price vs. Index</b><span>Paid plans</span></summary>
     <div class="card" id="sb-ladder">
-      <div class="cardhead"><div><h2>What each monthly fee unlocks</h2>
-        <p class="sub" id="sbladder-sub"></p></div>
+      <div class="cardhead">
         <div class="legend"><span><i style="background:var(--accent)"></i>Flat-rate plan</span><span><i style="background:var(--ink-3)"></i>Token-metered plan</span><span><i class="lk"></i>Pareto frontier</span><span><i class="ringk"></i>Yours</span></div></div>
       <div id="c-sbladder"></div>
+      <details class="guide"><summary>Chart details</summary>
+      <p class="sub" id="sbladder-sub"></p>
       <p class="sub frontlist" id="sbladder-front"></p>
-      <p class="sub frontlist" id="sbladder-metered"></p>
+      <p class="sub frontlist" id="sbladder-metered"></p></details>
     </div></details>
 
-    <details class="sb-more" id="sbd-use"><summary><b>Which model and effort to run on a plan</b><span>Every measured setting in one plan, against usage per task or waiting time</span></summary>
+    <details class="sb-more" id="sbd-use"><summary><b>Models &amp; effort</b><span>API cost or latency by plan</span></summary>
     <div class="card" id="sb-use">
-      <div class="cardhead"><div><h2>Which model and effort to run on a plan</h2>
-        <p class="sub" id="sbuse-sub"></p></div>
-        <div class="legend"><span><i class="lk"></i>Pareto frontier</span></div></div>
       <div class="axisgroups">
         <div class="fg"><label for="sbplan">Plan</label><select id="sbplan"></select></div>
         <div class="fg"><label for="sbx">Against</label>
-          <select id="sbx"><option value="cost">Usage each task draws</option><option value="ttft">Waiting time</option></select></div>
+          <select id="sbx"><option value="cost">API cost per task</option><option value="ttft">First-token latency</option></select></div>
+        <div class="legend"><span><i class="lk"></i>Pareto frontier</span></div>
       </div>
       <div class="sbmodels" id="sbmodels"></div>
       <div id="c-sbuse"></div>
+      <details class="guide"><summary>Chart details</summary>
+      <p class="sub" id="sbuse-sub"></p>
       <p class="sub frontlist" id="sbuse-front"></p>
       <p class="sub frontlist" id="sbuse-skip"></p>
-      <p class="sub frontlist" id="sbuse-miss"></p>
+      <p class="sub frontlist" id="sbuse-miss"></p></details>
     </div></details>
 
-    <details class="sb-more" id="sbd-tier"><summary><b>What a bigger tier buys</b><span>Usage per dollar against each product's entry tier, where the vendor publishes usage</span></summary>
+    <details class="sb-more" id="sbd-tier"><summary><b>Usage per dollar</b><span>Relative to each product’s entry tier</span></summary>
     <div class="card" id="sb-tier">
-      <div class="cardhead"><div><h2>What a bigger tier buys</h2>
-        <p class="sub">Usage per dollar on each higher tier, against the same product's cheapest paid tier. 1.0× means the bigger plan costs exactly as much per unit of usage; 2.0× means each dollar buys twice as much. Only products whose vendor publishes a multiplier, a credit quota or a dollar allowance are shown.</p></div></div>
       <div id="c-sbtier"></div>
+      <details class="guide"><summary>Chart details</summary><p class="sub">1× matches the cheapest paid tier. 2× buys twice the published usage per dollar.</p></details>
     </div></details>
-
-    <details class="sb-more" id="sbd-all"><summary><b>Every plan</b><span id="sball-hint">Limits, published usage, API break-even and source for every tier</span></summary>
-    <p class="sub" style="margin-bottom:10px">One row per tier. <b>Top model</b> is the highest Index score the plan can reach at the effort levels it offers. <b>API break-even</b> is the monthly fee divided by what one Index task costs at API list prices with that model and effort: run more tasks than that in a month and the plan is cheaper than paying per token. Click a row for its models, limits and source. The filters at the top of the page don't apply to this tab.</p>
-    <button type="button" class="chip boardcols" id="plancols" aria-pressed="false" aria-controls="plantab">Show every column</button>
-    <div class="tablewrap"><table id="plantab"><thead></thead><tbody></tbody></table></div>
-    <p class="sub" style="margin-top:10px;max-width:none">◦ <b>Flat-rate</b> plans grant usage as rate-limit windows or a vendor credit quota; <b>token-metered</b> plans grant a dollar allowance spent at per-token prices. A dash means the vendor does not publish the figure. Plans sold only in yuan, plans closed to new customers and plans whose vendor names no model on this board are not listed; see Sources &amp; caveats.</p>
-    </details>
 
     <div class="sb-tray" id="sbtray" hidden><span id="sbtrayn" aria-live="polite"></span><span class="sb-traychips" id="sbtraychips"></span>
       <button type="button" class="sb-traygo" id="sbgo">Compare</button><button type="button" class="sb-trayclr" id="sbclr">Clear</button></div>
@@ -778,13 +921,24 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
   </section>
 
   <section class="panel" id="p-quad" role="tabpanel" aria-labelledby="t-quad">
-    <div class="charttools"><div><h2>Explore the models</h2><p>One question, one chart. Compare at your own pace.</p></div><button type="button" class="chip" id="download-chart">Download PNG</button></div>
-    <nav class="jump" id="jump" aria-label="Charts">
-      <a href="#ch-index">Intelligence</a><a href="#ch-effort">Effort levels</a><a href="#ch-effcost">Cost by effort</a><a href="#ch-efflat">Latency by effort</a><a href="#ch-efflevel">Same-effort ranking</a>
-      <a href="#ch-price" data-lens="api">Intelligence vs price</a><a href="#ch-speedq">Intelligence vs speed</a><a href="#ch-speed">Output speed</a>
-      <a href="#ch-ttft">Latency</a><a href="#ch-blend" data-lens="api">Price</a><a href="#ch-ctx">Context window</a><a href="#ch-ppp" data-lens="api">Price of a point</a>
-      <a href="#ch-tasktokens">Tokens/task · v5.0.2</a><a href="#ch-tasktime">Time/task · v5.0.2</a><a href="#ch-tasktotal" data-lens="api">Total Index cost · v5.0.2</a>
-    </nav>
+    <div class="charttools">
+      <label for="chartselect">Chart</label><select id="chartselect">
+        <optgroup label="Intelligence &amp; effort">
+          <option value="index">Intelligence</option><option value="effort">Effort levels</option><option value="effcost">Cost by effort</option><option value="efflat">Latency by effort</option><option value="efflevel">Same-effort ranking</option>
+        </optgroup>
+        <optgroup label="Speed, latency &amp; context">
+          <option value="speedq">Intelligence vs speed</option><option value="speed">Output speed</option><option value="ttft">Latency</option><option value="ctx">Context window</option>
+        </optgroup>
+        <optgroup label="API pricing">
+          <option value="price">Intelligence vs price</option><option value="blend">Blended price</option><option value="ppp">Price of a point</option>
+        </optgroup>
+        <optgroup label="Task workload">
+          <option value="tasktokens">Tokens per task</option><option value="tasktime">Time per task</option><option value="tasktotal">Total Index cost</option>
+        </optgroup>
+      </select>
+      <button type="button" class="chip" id="download-chart">Download PNG</button>
+    </div>
+    <p id="chartmissing" role="status" hidden></p>
 
     <div class="card" id="ch-index">
       <div class="cardhead"><div><h2>Intelligence Index</h2>
@@ -803,7 +957,7 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 
     <div class="card" id="ch-effcost">
       <div class="cardhead"><div><h2>Intelligence vs cost to run, by effort</h2>
-        <p class="sub">Each line follows one model through its effort levels; bigger dots mean higher effort. A flat line buys cost without capability. Pick models and display settings in the model panel; both effort charts share them, independently of the page filters. Hover a line or name to isolate it, or select a point for details.</p></div>
+        <p class="sub">Larger dots mean more effort. Select a point for details or a model name to isolate its line.</p></div>
         <div class="effkey" id="effkey2"></div></div>
       <div class="picked" id="effpicked"></div>
       <div class="cmpbar"><button type="button" class="chip cmpopen" aria-haspopup="dialog" aria-expanded="false" aria-controls="cmp">Models <b class="cmpn"></b></button>
@@ -883,7 +1037,7 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 
     <div class="card" id="ch-speedq">
       <div class="cardhead"><div><h2>Intelligence vs output speed</h2>
-        <p class="sub">Index score against output tokens per second at the same effort level, log scale. The upper-right quadrant is fast and capable. The solid line is the Pareto frontier: models that no faster model in view matches or beats. For the models picked in the effort charts above, small dots on a thin line show their other effort levels: most run at about the same speed at every setting, so the line drops straight down.</p></div>
+        <p class="sub">Higher is more capable; farther right is faster. Smaller dots show other measured effort levels. The frontier marks models no faster model matches or beats.</p></div>
         <div class="legend"><span><i style="background:var(--accent)"></i>Proprietary</span><span><i style="background:var(--open)"></i>Open weights</span><span><i class="lk"></i>Pareto frontier</span></div>
         <div class="effkey" id="effkey5"></div></div>
       <div id="c-speedq"></div>
@@ -905,12 +1059,12 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 
     <div class="card" id="ch-tasktokens">
       <div class="cardhead"><div><h2>Intelligence vs output tokens per task · AA v5.0.2</h2>
-        <p class="sub"><b>Public AA catalog snapshot, 13 Dec 2026 UTC.</b> Every dot pairs the exact AA model/effort variant with its own v5.0.2 score from the same 13 Dec 2026 UTC snapshot used across the board, covering the wider public AA catalog (186 scored variants after the Luna non-reasoning exclusion). These three task charts use their own effort filters; board filters and comparison controls above do not apply. Output includes reasoning and answer tokens, not input tokens. AA does not explicitly identify the tokenizer for this per-task field; do not treat it as billable native tokens.</p>
+        <p class="sub">Each dot pairs a published AA setting with its own Index score. Output includes reasoning and answer tokens, not input tokens. Filter by model or effort to narrow the full snapshot.</p>
         <p class="sub">Sources: <a href="https://artificialanalysis.ai/models" target="_blank" rel="noopener">AA models</a> and <a href="https://artificialanalysis.ai/methodology/intelligence-benchmarking" target="_blank" rel="noopener">AA intelligence methodology</a>. Both now confirm Intelligence Index v5.0.2 (Terminal-Bench 4.1 and FrontierCode-AA 2.0). Exact source variants and nulls remain intact.</p></div></div>
       <div class="legend"><span><i style="background:var(--accent)"></i>Proprietary</span><span><i style="background:var(--open)"></i>Open weights</span></div>
       <label>Published effort <select id="tasktokens-effort" aria-label="Output tokens chart effort"></select></label>
       <p class="sub" id="tasktokens-count"></p><div id="c-tasktokens"></div>
-      <details><summary>Exact task snapshot as a table (all variants, including missing measures)</summary><div class="tablewrap" id="aatask-table"></div></details>
+      <details><summary>Exact values · matching settings</summary><div class="tablewrap" id="aatask-table"></div></details>
     </div>
     <div class="card" id="ch-tasktime">
       <div class="cardhead"><div><h2>Intelligence vs time per task · AA v5.0.2</h2>
@@ -936,16 +1090,16 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 
   <section class="panel" id="p-bench" role="tabpanel" aria-labelledby="t-bench"><div id="benchhost"></div></section>
 
-  <section class="panel" id="p-src" role="tabpanel" aria-labelledby="t-src">
-    <div class="prose" style="margin-bottom:22px">
-      <h2>How to read this board</h2>
+  <section class="panel" id="p-src" aria-labelledby="src-h">
+    <div class="srchead"><h2 id="src-h" tabindex="-1">Sources &amp; methodology</h2><button type="button" class="chip" id="src-back">← Back to Overview</button></div>
+    <details class="changes" id="changes"></details>
+    <details class="changes" style="margin-bottom:22px"><summary><b>How to read this board</b> · <span id="nbench"></span> benchmarks</summary>
+    <div class="prose">
       <p>Board figures were pulled from a live leaderboard or a provider's own publication on or before the snapshot date in the header — each benchmark shows its own source date on the Benchmarks tab and below. All Artificial Analysis Index rankings, effort charts, subscription reachability and the wider-catalog task charts share the 13 Dec 2026 UTC AA v5.0.2 snapshot; superseded v5.0.1 and v4.3.2 scores remain archived separately on the Benchmarks tab and never serve as fallbacks. Nothing is estimated, interpolated, or filled in from memory — a model with no score on a benchmark shows a dash, not a guess.</p>
       <p>Three provenance levels are marked on every number. <b>Independent</b> means a third party ran the eval (Artificial Analysis, Arena (formerly LMArena), ARC Prize, Vals AI, Scale AI, Snorkel AI, OpenRouter, METR, MathArena, Sierra (τ-bench), the OSWorld authors, Steel, the SWE-bench team and Håvard Tveit Ihle (WeirdML)). <b>Vendor-run</b> means the number comes from the model maker's own announcement or model card, or from a competitor's comparison table — useful, but not neutral. <b>Unverified</b> means it was found in one place with no upstream citation. Numbers that appear only on aggregator sites are never used.</p>
       <p>The board is built around <b>subscriptions</b>: what a monthly plan costs and which models it includes, read from each vendor's own pricing and help pages. Those figures are vendor-reported. Vendors publish prices and model lists but rarely the size of a plan's allowance, so the board never states how many tasks a flat-rate plan covers. Switch <b>Pricing</b> to API per 1M tokens for per-token prices.</p>
-    </div>
-    <nav class="jumps" aria-label="On this tab">Jump to <a href="#caveats-h">Caveats</a><a href="#srclist-h">Benchmark sources</a><a href="#planlist-h">Subscription plan sources</a></nav>
-    <h2 id="caveats-h" style="font-family:Archivo;font-size:15px;margin:0 0 12px">Caveats worth knowing before you trust a column</h2>
-    <div class="srcgrid" id="caveats" style="margin-bottom:26px"></div>
+    </div></details>
+    <nav class="jumps" aria-label="On this tab"><a href="#srclist-h">Benchmark sources</a><a href="#planlist-h">Subscription plan sources</a></nav>
     <h2 id="srclist-h" style="font-family:Archivo;font-size:15px;margin:0 0 12px">Benchmark sources</h2>
     <div class="srcgrid" id="srclist" style="margin-bottom:26px"></div>
     <h2 id="planlist-h" style="font-family:Archivo;font-size:15px;margin:0 0 12px">Subscription plan sources</h2>
@@ -954,7 +1108,7 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 </main>
 <footer class="foot">
   <div class="foot-in">
-    <p><b>Data sources.</b> Benchmark results belong to the organisations that publish them: Artificial Analysis, Arena, ARC Prize, Vals AI, Scale AI, Snorkel AI, OpenRouter, METR, MathArena, Sierra (τ-bench), the OSWorld authors, Steel, the SWE-bench team, and Håvard Tveit Ihle (WeirdML), plus the model vendors whose own comparison tables are marked vendor-run. Each benchmark's primary source is linked on the <a href="#" id="foot-src">Sources &amp; caveats</a> tab; vendor-run rows come from the model maker's own announcement or from a competitor's comparison table. Subscription prices, plan contents and limits come from each vendor's own pricing and help pages and count as vendor-reported. Check the original before relying on a number. This board is not affiliated with any of them.</p>
+    <p><a href="?tab=sources" id="foot-src">Sources</a> · Artificial Analysis, Arena, ARC Prize, Vals AI, Scale AI, Snorkel AI, OpenRouter, METR, MathArena, Sierra (τ-bench), the OSWorld authors, Steel, the SWE-bench team, Håvard Tveit Ihle (WeirdML) and model vendors. Subscription prices, access and limits are vendor-reported.</p>
     <p>© 2026 millibus. All rights reserved. This covers the compilation, text and design of this page, not the third-party results it reports.</p>
   </div>
 </footer>
@@ -963,7 +1117,7 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 <script>
 
 const ASOF = "13 Dec 2026";
-const ASOF_NOTE = "13 Dec 2026 UTC · Closed out non-AA freshness gaps alongside the unified Artificial Analysis Intelligence Index v5.0.2 cohort: added Gemini 4 Neon to verified ARC Prize (plus GPT-5.6 Terra, GPT-5.6 Luna, Gemini 3.1 Pro and Llama 4 Maverick dataset corrections), refreshed 26 exact-permaslug OpenRouter τ²-bench Airline rows from the 13 Dec UTC export (newest run 20 Nov), added missed Vals AI Terminal-Bench Science aliases (Qwen3.8 Max, Gemini 3.1 Pro), reconciled 10 Arena WebDev scores and 11 stale vote/date notes to the 10 Dec HF snapshot, and updated re-read vendor plans (Copilot, Step Plan including in-stock Max and peak billing, Ollama Cloud, Alibaba Token Plan and Z.ai annual prices/source-page notes; PLAN_ASOF 13 Dec 2026).";
+const ASOF_NOTE = "13 Dec 2026 UTC · Added shared comparisons, a benchmark heatmap and compact navigation. Pinned Qwen4 35B A3B to the Board. Closed out non-AA freshness gaps alongside the unified Artificial Analysis Intelligence Index v5.0.2 cohort: added Gemini 4 Neon to verified ARC Prize (plus GPT-5.6 Terra, GPT-5.6 Luna, Gemini 3.1 Pro and Llama 4 Maverick dataset corrections), refreshed 26 exact-permaslug OpenRouter τ²-bench Airline rows from the 13 Dec UTC export (newest run 20 Nov), added missed Vals AI Terminal-Bench Science aliases (Qwen3.8 Max, Gemini 3.1 Pro), reconciled 10 Arena WebDev scores and 11 stale vote/date notes to the 10 Dec HF snapshot, and updated re-read vendor plans (Copilot, Step Plan including in-stock Max and peak billing, Ollama Cloud, Alibaba Token Plan and Z.ai annual prices/source-page notes; PLAN_ASOF 13 Dec 2026).";
 
 const BENCH = {
   frontiercode2:{l:"FrontierCode 2.0",s:"FrontierCode 2.0",g:"coding",f:"pct",hi:1,src:"Vendor comparison tables",url:"https://www.anthropic.com/claude-fable-and-mythos-5-2",asof:"18 Nov 2026",d:"Maintainer-acceptance coding evaluation, version 2.0, with figures from launch tables published by Anthropic, OpenAI and Google DeepMind. Fable 5.2/5.1 use xhigh effort, Gemini 4 Carbon uses medium, and Gemini 4 Neon uses high. Not comparable to the original FrontierCode column.",warn:"Vendor-reported launch results; use each row’s effort and benchmark-version notes. Not an independent evaluation."},
@@ -1011,8 +1165,8 @@ const BENCH = {
   osworld2:{arch:"Replaced by the August 2026 task build.",l:"OSWorld 2.0",s:"OSW 2.0",g:"agentic",f:"pct",hi:1,src:"OSWorld authors / Steel",url:"https://leaderboard.steel.dev/leaderboards/osworld-2/",asof:"Jun–Jul 2026",d:"Archived v2026.06.24 full-set desktop workflows with partial credit. The Kimi K2.6 backfill is an official 500-step, standard-tools author run; no OSWorld 2.1 or August-build results are mixed into this column."},
   metr:{arch:"METR stopped updating its time-horizon page on 8 Sep 2026; the last measurement is from 8 May 2026.",l:"METR 50% time horizon",s:"METR",g:"agentic",f:"min",hi:1,
     src:"METR",url:"https://metr.org/time-horizons/",asof:"8 May 2026",
-    d:"Length of task, in human time, that the model completes half the time. METR's own caveat: measurements above 16 hours are unreliable with the current task suite.",
-    warn:"No frontier model released since April 2026 has a published horizon. Rows use METR's Time Horizon 1.1 suite after its 3 Mar 2026 correction, except Claude Sonnet 4.5, which Time Horizon 1.1 doesn't list; its row is METR's Time Horizon 1.0 figure."},
+    d:"Length of task, in human time, that the model completes half the time.",
+    warn:"METR reports that measurements above 16 hours are unreliable with this task suite. No frontier model released since April 2026 has a published horizon. Rows use METR's Time Horizon 1.1 suite after its 3 Mar 2026 correction, except Claude Sonnet 4.5, which Time Horizon 1.1 doesn't list; its row is METR's Time Horizon 1.0 figure."},
 
   tb40:{l:"Terminal-Bench 4.0",s:"TB 4.0",g:"coding",f:"pct",hi:1,col:1,src:"Vals AI",url:"https://www.vals.ai/benchmarks/terminal-bench-4",asof:"12 Dec 2026 · 6 newly listed models added; existing published runs re-read",d:"The current Terminal-Bench generation, released 28 Aug 2026 with an eight-hour agent timeout and the saturated tasks removed: 66 new tasks across software, science, ML, operations, hardware, security and media, graded pass-or-zero on the full verifier.",warn:"Every row is Vals AI's independent run on one harness (mini-swe-agent, average of three runs). Vendor tables, kept in each note, use their own agents and mostly score higher — Claude Sonnet 5.5 is 70.6% in Anthropic's table and 64.14% on Vals. Never compare across Terminal-Bench versions."},
   tbsci:{l:"Terminal-Bench Science 0.1",s:"TB-Sci",g:"agentic",f:"pct",hi:1,col:1,src:"Vals AI / vendor comparison tables",url:"https://www.vals.ai/benchmarks/terminal-bench-science",asof:"13 Dec 2026 · retrieved UTC (page dated 11 Dec 2026); 23 existing Vals AI runs refreshed including Qwen3.8 Max and Gemini 3.1 Pro",d:"Terminal-Bench-Science 0.1 evaluates agentic scientific research. Independent Vals AI mini-swe-agent runs are used where available; Gemini 4 Carbon retains a vendor-reported row from Anthropic’s 9 Nov comparison. Fable 5.2’s independent result is 60.0%, while its vendor run is retained in the row note.",warn:"Evaluator/scaffold differences matter. Fable 5.2 is 60.0% in Vals AI’s independent run and 74.6% in Anthropic’s vendor run. The separate Mythos 5.2 score is not assigned to Fable. Do not silently substitute AA or vendor runs for these recorded evaluator configurations."},
@@ -1762,6 +1916,10 @@ const PLANS = [
 
 const CHANGELOG = [
 {d:"13 Dec 2026",items:[
+  ["feature","Overview, Compare and Benchmarks share model picks. Added a benchmark heatmap, a grouped chart selector and saved comparison links. Context groups use exact token counts. Sources remain available in the footer."],
+  ["feature","Clarified budget rankings, added direct tier comparisons from All plans and removed the caveats section from the interface."],
+  ["feature","Added side-by-side metric charts for the top rows or a custom selection. The Board opens with fewer columns; full rankings, picks and source notes are available on demand."],
+  ["feature","Pinned Qwen4 35B A3B to the default Board so it stays visible as a self-hosted reference after the release window expires. Index scores and pricing are unchanged."],
   ["data","ARC Prize (13 Dec 2026 UTC read): added Gemini 4 Neon verified standard-harness CoT results at low effort (ARC-AGI-1 98.5%, ARC-AGI-2 93.8% / 93.75% at $0.32/task, tying medium and xhigh); revised GPT-5.6 Terra ARC-AGI-2 from 83.9% ($1.09) to 82.5% ($1.07, 118/120 recorded tasks on the 120-task denominator with complete-run spend unverified), GPT-5.6 Luna’s 9 Jul release reference note from 59.5% to 58.1% (58.06%; 30 Jul checkpoint remains 59.6%), Gemini 3.1 Pro ARC-AGI-2 cost from $0.96 to $0.94 ($0.9382), and Llama 4 Maverick ARC-AGI-1 from 4.4% to 4.3% (4.33%). Custom-harness Dec entries (fields-model-2026, tufa-labs-2026) remain excluded."],
   ["data","OpenRouter τ²-bench Airline re-read from the 13 Dec 2026 UTC export (newest aggregated run 20 Nov 2026; exact permaslug and existing auto-routing or representative-median provider attribution preserved): updated 26 eligible existing rows as early-Sep runs aged out of the 90-day window — Llama 4 Maverick 40.7→37.3 (single DigitalOcean run), DeepSeek V4 Flash 73.4→75.7 (exact 0731 checkpoint), DeepSeek V4 Pro 77.3→77.4 (exact 0813 checkpoint), MiMo-V2.5-Pro 73.6→74.3, Claude Fable 5 78.6→79.2, Claude Haiku 4.5 66.1→65.6, Qwen3.8 27B 76.7→77.2, Inkling Small 59.8→60.3, Claude Opus 4.8 76.6→77.1, MiniMax M3 74.6→75.0, Nemotron 3.5 Lightning 65.6→66.0, Claude Fable 5.1 79.2→79.6, Claude Sonnet 5 74.2→73.9, Gemini 3.1 Pro 77.0→76.7 (single run), Qwen3.8 2.4T A95B 74.6→74.3, Kimi K2.7 Code 74.2→74.5, Claude Opus 4.5 75.8→76.1, Claude Sonnet 4.5 72.7→73.0, Claude Opus 5 77.8→78.0, GLM-5.3-Flash 75.8→75.6, GLM-5.2 70.2→70.0, DeepSeek V4.1 Flash 75.1→74.9, Claude Opus 4.7 76.3→76.4, Claude Opus 4.6 74.3→74.4, GLM-5.3 76.9→77.0 (7 runs / 350 tasks) and Inkling 66.9→67.0. Inkling 2 Small remains 63.3 (OpenRouter’s published representative median provider, not averaged)."],
   ["data","Vals AI Terminal-Bench Science 0.1 (page dated 11 Dec 2026, re-read 13 Dec UTC) and Arena WebDev (10 Dec 2026 HF overall snapshot): updated missed Vals AI aliases Qwen3.8 Max (12.86→14.29%) and Gemini 3.1 Pro (1.43→2.86%); updated 10 remaining Arena WebDev ratings (Muse Spark 1.2 1533→1534, GPT-5.6 Terra 1520→1521, Claude Sonnet 5 1539→1540, GPT-5.6 Luna 1519→1520, Gemini 3.1 Pro 1446→1447, MiMo-V2.5-Pro 1479→1480, Hy3 1506→1507, Inkling Small 1407→1408, Nemotron 3.5 Super VL 1399→1404 and GPT-5 1418→1417) and refreshed 11 stale 23 Nov / pre-10 Dec vote and variant notes (plus Beam 1.0 and Nemotron 3.5 Super VL model prose)."],
@@ -2059,10 +2217,12 @@ function fmt(v,f){
 const val=(m,b)=>m.s[b]?m.s[b][0]:null;
 const qual=(m,b)=>m.s[b]?m.s[b][1]:null;
 
+const BOARD_PINS=["Qwen4 35B A3B"];
 const ARCHIVE=(()=>{
   const idx=MODELS.filter(m=>val(m,"aaii")!=null).map(m=>({m,v:val(m,"aaii")})).sort((a,b)=>b.v-a.v);
   const cutAt=(a,n)=>a.length>=n?a[n-1].v:-Infinity, cut=cutAt(idx,30), open=idx.filter(x=>x.m.open), cutO=cutAt(open,10);
   const keep=new Set([...idx.filter(x=>x.v>=cut),...open.filter(x=>x.v>=cutO)].map(x=>x.m.name));
+  BOARD_PINS.forEach(n=>keep.add(n));
   PLANS.forEach(p=>Object.keys(p.models).forEach(n=>keep.add(n)));
   const [d,mo,y]=ASOF.split(" "), asof=Date.UTC(+y,"JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(mo)/3,+d);
   MODELS.forEach(m=>{ if(/^\d{4}-\d{2}-\d{2}$/.test(m.rel)&&asof-Date.parse(m.rel+"T00:00:00Z")<=30*864e5) keep.add(m.name); });
@@ -2093,7 +2253,9 @@ buildChips($("#wchips"),[["open","Open"],["closed","Proprietary"]],state.weights
 }
 $("#q").oninput=e=>{state.q=e.target.value.trim().toLowerCase();render();};
 
-function filtered(){ return MODELS.filter(m=>passes(m)); }
+const scoped=()=>compared.size>0&&["quad","bench"].includes(document.documentElement.dataset.tab);
+const filtersOn=()=>!!(state.q||state.prov||state.onlyMine||state.weights.size!==2||state.tiers.size!==2||!state.tiers.has("frontier")||!state.tiers.has("challenger"));
+function filtered(){ return scoped()?[...compared].map(n=>byName[n]):MODELS.filter(m=>passes(m)); }
 function passes(m,anyTier){
   {
     if(!anyTier&&!state.tiers.has(m.tier)) return false;
@@ -2105,9 +2267,10 @@ function passes(m,anyTier){
   }
 }
 
-const COLS_API=Object.keys(BENCH).filter(k=>BENCH[k].col&&!BENCH[k].arch);
-const boardCols=()=>state.lens==="api"?COLS_API:COLS_API.map(k=>k==="price"?"plan":k);
-const COLHEAD={plan:["Plan $/mo","Cheapest subscription that includes the model, monthly billing. Flat-rate plans come first; a token-metered plan is shown only when no flat-rate plan includes it.","Cheapest monthly plan"]};
+const CORE_COLS=["aaii","price","speed","ttft","ctx","tb40","webdev"];
+const COLS_API=[...new Set([...CORE_COLS,...Object.keys(BENCH).filter(k=>BENCH[k].col&&!BENCH[k].arch)])];
+const boardCols=()=>($("#board").classList.contains("full")?COLS_API:CORE_COLS).map(k=>k==="price"&&state.lens==="sub"?"plan":k);
+const COLHEAD={aaii:["Index",BENCH.aaii.l],ttft:["Latency · s",BENCH.ttft.l],plan:["Plan $/mo","Cheapest subscription that includes the model, monthly billing. Flat-rate plans come first; a token-metered plan is shown only when no flat-rate plan includes it.","Cheapest monthly plan"]};
 const isArch=k=>!!BENCH[k].arch;
 const PHONE_KEEP=new Set(["aaii","plan","price"]);
 
@@ -2132,9 +2295,72 @@ const planBest=p=>[...planPts(p)].sort((a,b)=>b.r.aaii-a.r.aaii||(a.r.cost??1e9)
 const effTag=r=>r.e==="one"?"":" · "+r.e;
 const planReach=(p,m)=>planPts(p).filter(q=>q.m===m).sort((a,b)=>b.r.aaii-a.r.aaii)[0]||null;
 
+// Follow table order until the user selects a comparison set. Search can then find the next model.
+const compared=new Set(), defaultMetrics=["aaii","speed","pricing"], metrics=[...defaultMetrics];
+function metricKeys(lens){
+  const keys=[...new Set(["aaii","speed","pricing","ttft","ctx",...BENCH_ORDER.filter(k=>!isArch(k)&&k!=="price"&&k!=="costTask")])];
+  if(lens==="api") keys.push(...["costTask","arc2cost","weirdmlCost"].filter(k=>!isArch(k)&&!keys.includes(k)));
+  return keys;
+}
+const boardValue=(m,k)=>k==="plan"?cheapPlan(m.name)?.usd??null:val(m,k);
+function renderComparison(rows){
+  const n=compared.size, list=n?[...compared].map(name=>byName[name]):rows.slice(0,+$("#comparelimit").value);
+  $("#comparelimit").hidden=!!n;
+  $("#clearcompare").hidden=!n;
+  $("#opencharts").hidden=!n;
+  $("#jumpcompare").hidden=!n;
+  $("#jumpcompare").textContent=`Compare · ${n}`;
+  $("#comparehint").textContent=n?`${n} selected` : "Check models below to compare";
+  const host=$("#comparison"), focus=document.activeElement.dataset.metric;
+  const price=state.lens==="sub"?"plan":"price", resolve=k=>k==="pricing"?price:k;
+  const labels={aaii:"Index",speed:"Speed · tok/s",ttft:"Latency · s",plan:"Plan · $/mo",price:"API · $/1M"};
+  const keys=metricKeys(state.lens);
+  const cols=metrics.map((key,i)=>{
+    if(!keys.includes(key)) key="pricing";
+    const k=resolve(key), name=COLHEAD[k]?.[1]||BENCH[k].l;
+    const options=keys.map(v=>`<option value="${v}"${v===key?" selected":""}>${esc(labels[resolve(v)]||BENCH[v].s)}</option>`).join("");
+    return {k,name,max:Math.max(0,...list.map(m=>boardValue(m,k)??0)),head:`<select data-metric="${i}" aria-label="Comparison metric ${i+1}" title="${esc(name)}">${options}</select>`};
+  });
+  let limitedPlan=false;
+  const bar=(m,{k,name,max})=>{
+    const v=boardValue(m,k), pl=k==="plan"&&cheapPlan(m.name);
+    if(v==null) return '<div class="meter na">—</div>';
+    const q=pl?"ven":qual(m,k), text=pl?usd(v):fmt(v,BENCH[k].f);
+    const reach=pl&&planReach(pl,m), limited=pl&&val(m,"aaii")!=null&&(reach?reach.r.aaii<val(m,"aaii"):pl.pin);
+    if(limited) limitedPlan=true;
+    const label=pl?planName(pl)+(limited?` · Plan Index: ${reach?reach.r.aaii:"unmeasured"}`:""):name;
+    const tip=esc(`${m.name} · ${label}: ${text} · ${QL[q]}`);
+    return `<div class="meter" role="img" aria-label="${tip}" title="${tip}"><i><i style="width:${max?v/max*100:0}%"></i></i><span>${text}${limited?"*":""}${q!=="ind"?`<i class="q ${q}"></i>`:""}</span></div>`;
+  };
+  // Only the embedded dataset supplies labels and values; filter text never enters this markup.
+  host.innerHTML=`<div class="compareline metrichead"><span>Model</span>${cols.map(c=>c.head).join("")}</div>`+
+    list.map(m=>`<div class="compareline"><div class="comparemodel">${n?`<button type="button" data-remove="${esc(m.name)}" aria-label="Remove ${esc(m.name)}">×</button>`:""}${esc(m.name)}</div>${cols.map(c=>bar(m,c)).join("")}</div>`).join("");
+  if(!list.length) host.replaceChildren();
+  if(limitedPlan){
+    const note=document.createElement("small"); note.dataset.col=cols.findIndex(c=>c.k==="plan")+1;
+    note.textContent="* Best Index not verified on this plan."; host.append(note);
+  }
+  if(focus!=null) $(`[data-metric="${focus}"]`,host)?.focus({preventScroll:true});
+}
+function toggleComparison(open){
+  $("#comparison").hidden=!open; $("#comparetog").setAttribute("aria-expanded",open);
+}
+$("#comparetog").onclick=()=>toggleComparison($("#comparison").hidden);
+$("#jumpcompare").onclick=()=>{ toggleComparison(true); $("#comparetog").focus({preventScroll:true}); scrollTo(0,0); };
+$("#opencharts").onclick=()=>{ $("#t-quad").click(); $("#t-quad").focus(); };
+$("#editset").onclick=()=>{ $("#t-board").click(); $("#jumpcompare").click(); };
+$("#unpinset").onclick=()=>{ cmpResetModels(); $("#q").focus({preventScroll:true}); };
+$("#comparelimit").onchange=()=>{ render(); syncURL(); };
+$("#comparison").onchange=e=>{ metrics[e.target.dataset.metric]=e.target.value; render(); syncURL(); };
+$("#comparison").onclick=e=>{ if(e.target.dataset.remove){ compared.delete(e.target.dataset.remove); boardPicksChanged(); render(); $("#comparetog").focus({preventScroll:true}); } };
+$("#clearcompare").onclick=()=>{ compared.clear(); boardPicksChanged(); render(); $("#comparelimit").focus({preventScroll:true}); };
+$("#picktog").onclick=e=>{ const p=$("#picks"); p.hidden=!p.hidden; e.currentTarget.setAttribute("aria-expanded",!p.hidden); fitPicks(); };
 function renderBoard(rows){
-  const th=$("#board thead"), tb=$("#board tbody"), COLS=boardCols(), sv=(m,k)=>k==="plan"?(cheapPlan(m.name)||{}).usd??null:val(m,k);
-  if(!COLS.includes(state.sort)&&state.sort!=="name") state.sort=state.sort==="plan"?"price":state.sort==="price"?"plan":"aaii";
+  const th=$("#board thead"), tb=$("#board tbody"), COLS=boardCols();
+  if(!COLS.includes(state.sort)&&state.sort!=="name"){
+    if(state.sort==="plan"||state.sort==="price") state.sort=state.sort==="plan"?"price":"plan";
+    else { state.sort="aaii"; state.dir=-1; }
+  }
   const ariaSort=k=>k===state.sort?` aria-sort="${state.dir<0?"descending":"ascending"}"`:"";
   th.innerHTML="<tr><th class='l keep'><span class='vh'>Rank</span></th><th class='l keep' data-k='name'"+ariaSort("name")+"><button type='button' class='thbtn' aria-label='Sort by model name'>Model <span class='arw' aria-hidden='true'>▾</span></button></th>"+
     COLS.map(k=>{const [s,l,a]=COLHEAD[k]||[BENCH[k].s,BENCH[k].l]; return `<th data-k="${k}" class="${PHONE_KEEP.has(k)?"keep":""}" title="${esc(l)}"${ariaSort(k)}><button type="button" class="thbtn" aria-label="Sort by ${esc(a||l)}">${s} <span class="arw" aria-hidden="true">▾</span></button></th>`;}).join("")+"</tr>";
@@ -2150,11 +2376,12 @@ function renderBoard(rows){
   const k=state.sort;
   rows=[...rows].sort((a,b)=>{
     if(k==="name") return state.dir*a.name.localeCompare(b.name);
-    const av=sv(a,k), bv=sv(b,k);
+    const av=boardValue(a,k), bv=boardValue(b,k);
     if(av==null&&bv==null) return a.name.localeCompare(b.name);
     if(av==null) return 1; if(bv==null) return -1;
     return state.dir*(av-bv)||(k==="plan"?(val(b,"aaii")??-1)-(val(a,"aaii")??-1):0)||a.name.localeCompare(b.name);
   });
+  renderComparison(rows);
   tb.innerHTML=rows.map((m,i)=>{
     const mine=minePlans(m.name);
     const cells=COLS.map(c=>{
@@ -2169,12 +2396,16 @@ function renderBoard(rows){
     const on = state.openRow===m.name;
     return `<tr data-m="${m.name}" class="${on?"open":""}">
       <td class="l mono rk keep">${i+1}</td>
-      <td class="l keep"><span class="mname"><span class="dot ${m.open?"o":"p"}" title="${m.open?"Open weights":"Proprietary"}"></span><button type="button" class="rowbtn" aria-expanded="${on}" aria-label="${esc(m.name)}: ${on?"hide":"show"} every score"><span class="chev" aria-hidden="true">${on?"▾":"▸"}</span>${m.name}</button>${mine.length?`<span class="mine" title="In your plans: ${esc(mine.map(planName).join(", "))}">✓</span>`:""}<span class="prov">${m.prov}</span></span></td>
+      <td class="l keep"><span class="mname"><input type="checkbox" class="comparecheck" aria-label="Compare ${esc(m.name)}" title="Compare ${esc(m.name)}"${compared.has(m.name)?" checked":""}><button type="button" class="rowbtn" aria-expanded="${on}" aria-label="${esc(m.name)}: ${on?"hide":"show"} every score">${m.name}</button>${mine.length?`<span class="mine" title="In your plans: ${esc(mine.map(planName).join(", "))}">✓</span>`:""}<span class="prov">${m.prov}${m.open?' <span class="openmark">Open</span>':""}</span></span></td>
       ${cells}</tr>`+(on?detailRow(m):"");
   }).join("") || `<tr><td colspan="${COLS.length+2}" class="empty">${state.onlyMine&&!state.mine.size?"No plan is picked yet. Open the Subscriptions tab and pick the plans you pay for.":"Nothing matches those filters."}</td></tr>`;
   $("#boardlens").textContent=state.lens==="api"?"Prices are per-token API prices; switch Pricing to Monthly plans to see which subscriptions include each model."
     :"Plan $/mo is the cheapest subscription that includes the model (◦ marks a token-metered plan); ✓ marks a model in your own plans. Plan prices are vendor-reported.";
   $$("#board tbody tr[data-m]").forEach(tr=>tr.onclick=e=>{
+    if(e.target.matches(".comparecheck")){
+      e.target.checked?compared.add(tr.dataset.m):compared.delete(tr.dataset.m);
+      boardPicksChanged(); toggleComparison(true); renderComparison(rows); return;
+    }
     state.openRow = state.openRow===tr.dataset.m ? null : tr.dataset.m; boardFocus=e.detail===0?{row:tr.dataset.m}:null; render();
   });
   if(boardFocus){ const f=boardFocus; boardFocus=null;
@@ -2199,7 +2430,7 @@ function detailRow(m){
     return `<div class="dline"><span class="k">${BENCH[k].l}${q!=="ind"?` <span class="badge ${q}">${q==="ven"?"vendor":"unver"}</span>`:""}${src?`<span class="eff">${linkify(esc(src))}</span>`:""}</span><span class="v mono">${fmt(v,BENCH[k].f)}</span></div>`;}).join("");
   out+=state.lens==="api"?listPrice(m)+subsList(m):subsList(m)+listPrice(m);
   const miss=Object.keys(BENCH).filter(k=>!m.s[k]&&!isArch(k)).map(k=>BENCH[k].s);
-  return `<tr class="det"><td colspan="${COLS_API.length+2}"><div class="detbox">
+  return `<tr class="det"><td colspan="${boardCols().length+2}"><div class="detbox">
     <h3>${m.name}
       <span class="badge ${m.open?"open":"pro"}">${m.open?"Open weights":"Proprietary"}</span>
       <span class="prov" style="font-weight:400">${m.prov} · released ${m.rel||"—"}</span></h3>
@@ -2334,7 +2565,9 @@ function scatterSvg(pts,o){
   const med=a=>{const q=[...a].sort((p,r)=>p-r),n=q.length;return n%2?q[(n-1)/2]:(q[n/2-1]+q[n/2])/2;};
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria)}">`;
   pickTicks(logTicks(x0,x1),X,o.xfmt).forEach(v=>{s+=`<text class="axlab" x="${X(v).toFixed(1)}" y="${mt+ih+18}" text-anchor="middle">${o.xfmt(v)}</text>`;});
-  niceTicks(y0,y1).forEach(v=>{s+=`<line class="gridline" x1="${ml}" y1="${Y(v).toFixed(1)}" x2="${ml+iw}" y2="${Y(v).toFixed(1)}"/><text class="axlab" x="${ml-10}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end">${o.yfmt(v)}</text>`;});
+  // Narrow comparisons can have fractional tick steps. Never round adjacent ticks to the same label.
+  niceTicks(y0,y1).forEach(v=>{const label=String(o.yfmt(v)).replace(/^-?\d+(?:\.\d+)?/,String(v));
+    s+=`<line class="gridline" x1="${ml}" y1="${Y(v).toFixed(1)}" x2="${ml+iw}" y2="${Y(v).toFixed(1)}"/><text class="axlab" x="${ml-10}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end">${label}</text>`;});
   s+=`<line class="axline" x1="${ml}" y1="${mt+ih}" x2="${ml+iw}" y2="${mt+ih}"/>`;
   if(o.quad){
     const mx=med(xs),my=med(ys);
@@ -2385,33 +2618,35 @@ function rosterColor(m,roster){
   return `color-mix(in srgb, light-dark(hsl(${hue} 72% ${light}%), hsl(${hue} 72% 66%)) ${mix.toFixed(2)}%, var(--ink))`;
 }
 const idFill=m=>modelColor(m);
+// Use a single accent for rankings; reserve identity colours for picks and overlapping series.
+const rankFill=m=>compared.size?modelColor(m):"var(--accent)";
 
 function renderQuad(rows){
   const xk=$("#xaxis").value, yk=$("#yaxis").value, host=$("#quad");
   const ms=rows.filter(m=>val(m,xk)!=null&&val(m,yk)!=null&&val(m,xk)>0);
-  if(ms.length<3){host.innerHTML='<p class="empty">Not enough models with both measures under these filters.</p>';$("#quad-front").innerHTML="";return;}
+  if(!ms.length){host.innerHTML='<p class="empty">No matching models with both measures and a positive cost.</p>';$("#quad-front").replaceChildren();$("#quad-sub").textContent="";return;}
   const pts=ms.map(m=>({x:val(m,xk),y:val(m,yk),r:6.5,fill:idFill(m),label:m.name,
       tip:modelTip(m,[[BENCH[yk].s,fmt(val(m,yk),BENCH[yk].f)+(yk==="aaii"&&topEff(m)?" · "+topEff(m):"")],[BENCH[xk].s,fmt(val(m,xk),BENCH[xk].f)],["Context",val(m,"ctx")?fmt(val(m,"ctx"),"ctx"):"—"]])}));
   const xw=xk==="price"?["blended price per million tokens","price"]:["cost to run the index, dollars per task","cost"];
-  $("#quad-sub").textContent=`${BENCH[yk].l} against ${xw[0]}, log scale. Dashed lines mark the median of each axis, so the upper-left quadrant is the value zone: above-median score at below-median ${xw[1]}. `
-    +`The solid line is the Pareto frontier: models that no cheaper model in view matches or beats, so each is the best you can get at its ${xw[1]}. A ringed dot marks two models at the same spot; dots that touch share one label.`;
+  $("#quad-sub").textContent=`${BENCH[yk].l} against ${xw[0]}, log scale. Higher is better; farther left is cheaper. `
+    +(ms.length>=3?"Dashed lines mark medians. ":"")+"The frontier marks models no cheaper model matches or beats.";
   host.innerHTML=scatterSvg(pts,
     {aria:"Capability against price",host,xfmt:money,yfmt:v=>Math.round(v)+(BENCH[yk].f==="pct"?"%":""),xtitle:BENCH[xk].l,ytitle:BENCH[yk].l,
-     quad:["Value zone","Premium","Budget","Overpriced"],front:"min"});
+     quad:ms.length>=3&&["Value zone","Premium","Budget","Overpriced"],front:"min"});
   $("#quad-front").innerHTML=frontText(paretoFront(pts,"min"),money,v=>fmt(v,BENCH[yk].f),"min");
   wire(host);
 }
 
 function renderSpeedQ(rows){
   const host=$("#c-speedq"), ms=rows.filter(m=>val(m,"speed")&&val(m,"aaii")!=null);
-  if(ms.length<3){host.innerHTML='<p class="empty">Not enough models with both measures under these filters.</p>';$("#speedq-front").innerHTML="";effKey("#effkey5",[]);return;}
+  if(!ms.length){host.innerHTML='<p class="empty">No matching models with both speed and Index measured.</p>';$("#speedq-front").replaceChildren();effKey("#effkey5",[]);return;}
   const ghost=ms.filter(m=>state.effSel?.has(m.name)&&topEff(m)).map(m=>({m,rows:effRows(m).filter(r=>r.speed>0&&r.aaii!=null)}));
   effKey("#effkey5",EFF_ORDER.filter(e=>ghost.some(g=>e!==topEff(g.m)&&g.rows.some(r=>r.e===e))));
   const pts=ms.map(m=>({x:val(m,"speed"),y:val(m,"aaii"),fill:idFill(m),label:m.name,
       tip:modelTip(m,[["Index",val(m,"aaii")+(topEff(m)?" · "+topEff(m):"")],["Output speed",Math.round(val(m,"speed"))+" tok/s"],["Time to first answer token",val(m,"ttft")!=null?fmt(val(m,"ttft"),"n1")+" s":"—"]])}));
   host.innerHTML=scatterSvg(pts,
     {aria:"Capability against output speed",host,H:520,ghost,xfmt:plain,yfmt:v=>String(Math.round(v)),xtitle:"Output speed — tokens per second",ytitle:"AA Intelligence Index",
-     quad:["Smart, slow","Smart and fast","Slow","Fast, less capable"],front:"max"});
+     quad:ms.length>=3&&["Smart, slow","Smart and fast","Slow","Fast, less capable"],front:"max"});
   $("#speedq-front").innerHTML=frontText(paretoFront(pts,"max"),v=>Math.round(v)+" tok/s",v=>String(Math.round(v)),"max");
   wire(host);
 }
@@ -2422,9 +2657,10 @@ function hbarSvg(items,o){
         mr=nar?Math.min(Math.round(W*.45),Math.max(60,...items.map(i=>String(i.label).length*7.3+14+(i.eff?18:0)))):o.mr||92, rowH=o.rowH||22, mt=24, H=items.length*rowH+mt+6, iw=W-ml-mr, lx=Math.log10;
   const max=Math.max(...items.map(i=>i.v)), tf=o.tfmt||plain;
   const l0=o.dot?lx(Math.min(...items.map(i=>i.v)))-0.06:0, l1=o.dot?lx(max)+0.02:0;
-  const X=o.dot?v=>ml+(lx(v)-l0)/(l1-l0)*iw:v=>ml+v/max*iw;
+  const X=o.dot?v=>ml+(lx(v)-l0)/(l1-l0)*iw:v=>ml+v/(max||1)*iw;
   let ticks;
   if(o.dot) ticks=pickTicks(logTicks(l0,l1),X,tf);
+  else if(!max) ticks=[0];
   else for(let n=4;n>=1;n--){ ticks=niceTicks(0,max,n).filter(v=>v<=max*1.0001); if(ticks.length<2||X(ticks[1])-X(ticks[0])>=tickGap(ticks,tf)) break; }
   let s=`<svg${o.interactive?` width="${W}"`:""} viewBox="0 0 ${W} ${H}" role="${o.interactive?"group":"img"}" aria-label="${esc(o.aria)}">`;
   if(items.length>8) items.forEach((it,i)=>{ if(i%2) s+=`<rect class="zebra" x="4" y="${mt+i*rowH-2.5}" width="${W-8}" height="${rowH}" rx="3"/>`; });
@@ -2442,7 +2678,7 @@ function hbarSvg(items,o){
         +`<circle class="pt" data-tip="${esc(it.tip)}" cx="${x.toFixed(1)}" cy="${cy}" r="5.5" fill="${it.fill}"/>`
         +`<text class="barval" x="${(x+11).toFixed(1)}" y="${y+12}">${it.label}</text>`;
     } else {
-      const w=Math.max(2,X(it.v)-ml), sp=it.split, w1=sp?w*sp[0]/(sp[0]+sp[1]):w;
+      const w=it.v===0?0:Math.max(2,X(it.v)-ml), sp=it.split, w1=sp?w*sp[0]/(sp[0]+sp[1]):w;
       s+=(sp&&sp[0]&&sp[1]?`<rect x="${ml}" y="${y+2}" width="${(w1+3).toFixed(1)}" height="${rowH-9}" rx="3" fill="var(--accent)"/>`
           +`<rect x="${(ml+w1).toFixed(1)}" y="${y+2}" width="${(w-w1).toFixed(1)}" height="${rowH-9}" rx="3" fill="var(--open)"/>`
         :`<rect${it.sub?' opacity=".55"':""}${group?"":` data-tip="${esc(it.tip)}"`} x="${ml}" y="${y+2}" width="${w.toFixed(1)}" height="${rowH-9}" rx="3" fill="${sp?(sp[0]?"var(--accent)":"var(--open)"):it.fill}"/>`)
@@ -2457,15 +2693,15 @@ function renderBarsets(rows){
   const cur=rows;
   const idx=cur.filter(m=>val(m,"aaii")!=null).sort((a,b)=>val(b,"aaii")-val(a,"aaii")||a.name.localeCompare(b.name));
   effKey("#effkey0",EFF_ORDER.filter(e=>idx.some(m=>topEff(m)===e)));
-  $("#c-index").innerHTML=hbarSvg(idx.map(m=>({name:m.name,v:val(m,"aaii"),fill:idFill(m),
+  $("#c-index").innerHTML=hbarSvg(idx.map(m=>({name:m.name,v:val(m,"aaii"),fill:rankFill(m),
       label:val(m,"aaii"),eff:topEff(m),
       tip:modelTip(m,[["Index",val(m,"aaii")],["Effort level",topEff(m)?EFF_NAME[topEff(m)]:"single setting"],["Cost per index task",val(m,"costTask")!=null?fmt(val(m,"costTask"),"usd2"):"—"]])})),
     {aria:"Intelligence Index ranked",host:$("#c-index"),W:980,ml:200,mr:110,rowH:21});
   const set=(host,key,asc,lab,tipk,ax={})=>{
     const d=cur.filter(m=>val(m,key)!=null&&val(m,key)>0).sort((a,b)=>(asc?val(a,key)-val(b,key):val(b,key)-val(a,key))||a.name.localeCompare(b.name));
-    $(host).innerHTML=hbarSvg(d.map(m=>({name:m.name,v:val(m,key),fill:idFill(m),label:lab(val(m,key)),
+    $(host).innerHTML=hbarSvg(d.map(m=>({name:m.name,v:val(m,key),fill:rankFill(m),label:lab(val(m,key)),
       tip:modelTip(m,[[tipk,lab(val(m,key))],["Index",val(m,"aaii")!=null?val(m,"aaii")+(topEff(m)?" · "+topEff(m):""):"—"]])})),
-      {aria:tipk,host:$(host),rowH:20,...ax});
+      {aria:tipk,host:$(host),W:980,ml:200,mr:110,rowH:22,...ax});
   };
   set("#c-speed","speed",false,v=>Math.round(v)+" tok/s","Output speed");
   set("#c-ttft","ttft",true,v=>(v>=10?Math.round(v):v.toFixed(2))+" s","Time to first answer token",{dot:true,tfmt:v=>v+" s"});
@@ -2478,21 +2714,22 @@ function renderBarsets(rows){
 state.ctxOpen=new Set();
 function renderCtx(cur){
   const cx=cur.filter(m=>val(m,"ctx")>0).sort((a,b)=>val(b,"ctx")-val(a,"ctx")||a.name.localeCompare(b.name)), grp=[];
-  cx.forEach(m=>{const g=grp[grp.length-1]; g&&g.f===fmt(val(m,"ctx"),"ctx")?g.ms.push(m):grp.push({v:val(m,"ctx"),f:fmt(val(m,"ctx"),"ctx"),ms:[m]});});
+  const exact=v=>v.toLocaleString("en-US");
+  cx.forEach(m=>{const g=grp[grp.length-1], v=val(m,"ctx"); if(g&&g.v===v) g.ms.push(m); else grp.push({v,ms:[m]});});
   $("#c-ctx").innerHTML=hbarSvg(grp.flatMap(g=>g.ms.length<3
-      ?g.ms.map(m=>({name:m.name,v:g.v,fill:idFill(m),label:fmt(g.v,"ctx"),
-          tip:modelTip(m,[["Context window",fmt(g.v,"ctx")],["Index",val(m,"aaii")!=null?val(m,"aaii")+(topEff(m)?" · "+topEff(m):""):"—"]])}))
-      :[{name:(state.ctxOpen.has(g.v)?"▾ ":"▸ ")+g.ms.length+" models",grp:g.v,expanded:state.ctxOpen.has(g.v),groupLabel:`${g.ms.length} models at ${fmt(g.v,"ctx")}`,v:g.v,label:fmt(g.v,"ctx"),split:[g.ms.filter(m=>!m.open).length,g.ms.filter(m=>m.open).length],
-          tip:`<b>${g.ms.length} models at ${fmt(g.v,"ctx")}</b><span class="tl"><span>Proprietary</span><span>${g.ms.filter(m=>!m.open).length}</span></span>`
+      ?g.ms.map(m=>({name:m.name,v:g.v,fill:rankFill(m),label:exact(g.v),
+          tip:modelTip(m,[["Context window",exact(g.v)],["Index",val(m,"aaii")!=null?val(m,"aaii")+(topEff(m)?" · "+topEff(m):""):"—"]])}))
+      :[{name:(state.ctxOpen.has(g.v)?"▾ ":"▸ ")+g.ms.length+" models",grp:g.v,expanded:state.ctxOpen.has(g.v),groupLabel:`${g.ms.length} models at ${exact(g.v)}`,v:g.v,label:exact(g.v),split:[g.ms.filter(m=>!m.open).length,g.ms.filter(m=>m.open).length],
+          tip:`<b>${g.ms.length} models at ${exact(g.v)}</b><span class="tl"><span>Proprietary</span><span>${g.ms.filter(m=>!m.open).length}</span></span>`
             +`<span class="tl"><span>Open weights</span><span>${g.ms.filter(m=>m.open).length}</span></span>`
             +`<span class="tlist">${g.ms.map(m=>esc(m.name)).join(", ")}</span><span class="tlist">Select to ${state.ctxOpen.has(g.v)?"hide":"list"} them.</span>`},
-         ...(state.ctxOpen.has(g.v)?g.ms.map(m=>({name:"   "+m.name,sub:true,v:g.v,fill:idFill(m),label:fmt(val(m,"ctx"),"ctx"),
-           tip:modelTip(m,[["Context window",fmt(g.v,"ctx")],["Index",val(m,"aaii")!=null?val(m,"aaii")+(topEff(m)?" · "+topEff(m):""):"—"]])})):[])]),
-    {aria:"Context window",host:$("#c-ctx"),interactive:true,W:state.lens==="api"?560:980,rowH:20,tfmt:v=>fmt(v,"ctx")});
+         ...(state.ctxOpen.has(g.v)?g.ms.map(m=>({name:"   "+m.name,sub:true,v:g.v,fill:rankFill(m),label:exact(g.v),
+           tip:modelTip(m,[["Context window",exact(g.v)],["Index",val(m,"aaii")!=null?val(m,"aaii")+(topEff(m)?" · "+topEff(m):""):"—"]])})):[])]),
+    {aria:"Context window in tokens",host:$("#c-ctx"),interactive:true,W:980,rowH:22,tfmt:v=>fmt(v,"ctx")});
   wire($("#c-ctx"));
   $$("#c-ctx [data-grp]").forEach(el=>{
     const toggle=focus=>{const v=+el.dataset.grp;
-      hideTip(); state.ctxOpen.has(v)?state.ctxOpen.delete(v):state.ctxOpen.add(v); renderCtx(filtered());
+      hideTip(); state.ctxOpen.has(v)?state.ctxOpen.delete(v):state.ctxOpen.add(v); renderCtx(cur);
       if(focus) $(`#c-ctx [data-grp="${v}"]`).focus({preventScroll:true});
       hideTip(); };
     el.onclick=()=>toggle(document.activeElement===el);
@@ -2543,14 +2780,36 @@ function effSetPicks(names){
   state.effCol=new Map([...state.effSel].map(n=>[n,MODELS.findIndex(m=>m.name===n)]));
 }
 const effColor=n=>modelColor(MODELS.find(m=>m.name===n));
-function effInit(names){ let saved=null; if(!names) try{saved=JSON.parse(localStorage.getItem(EFF_KEY));}catch(e){} effSetPicks(names||(Array.isArray(saved)?saved:effPreset("default"))); }
+// An explicit set travels across views. Defaults and filter results aren't user selections.
+function effInit(names){
+  if(names==null&&curTab()==="board"&&!location.search){
+    try{const saved=JSON.parse(localStorage.getItem(EFF_KEY)); if(Array.isArray(saved)) names=saved.filter(n=>Object.hasOwn(byName,n));}catch(e){}
+  }
+  if(names) names.forEach(n=>compared.add(n));
+  state.noEffort=names?.length===0;
+  syncEffort();
+}
+function syncEffort(){
+  effSetPicks(compared.size?[...compared]:state.noEffort?[]:filtersOn()?MODELS.filter(m=>passes(m)).map(m=>m.name):effPreset("default"));
+}
+function boardPicksChanged(empty=false){
+  state.noEffort=empty;
+  syncEffort();
+  try{ if(compared.size||empty) localStorage.setItem(EFF_KEY,JSON.stringify([...compared])); else localStorage.removeItem(EFF_KEY); }catch(e){}
+  syncURL();
+}
 function keepView(fn){
   const el=$("#effq"), on=$("#p-quad").classList.contains("on")&&!cmpSheet.open&&el.getClientRects().length, y=on&&el.getBoundingClientRect().top;
   fn();
   if(on){ const d=el.getBoundingClientRect().top-y; if(Math.abs(d)>=1) scrollBy(0,d); }
   secY=scrollY;
 }
-function effChange(names){ effSetPicks(names); try{localStorage.setItem(EFF_KEY,JSON.stringify([...state.effSel]));}catch(e){} keepView(()=>{renderEffLines(); renderSpeedQ(filtered());}); syncURL(); }
+function effChange(names,clearAll=false){
+  // Preserve selected models without an effort series when editing the plotted subset.
+  const keep=clearAll?[]:[...compared].filter(n=>!state.effSel.has(n));
+  compared.clear(); [...keep,...names].forEach(n=>{if(Object.hasOwn(byName,n)) compared.add(n);});
+  boardPicksChanged(!compared.size); keepView(render);
+}
 const effToggle=n=>effChange(state.effSel.has(n)?[...state.effSel].filter(x=>x!==n):[...state.effSel,n]);
 const EFF_GROUPS=[...TIERS,["open","Open weights"],["mine","My plans"]];
 const effGroup=k=>effCands().filter(m=>k==="mine"?minePlans(m.name).length:k==="open"?m.open:m.tier===k).map(m=>m.name);
@@ -2559,8 +2818,7 @@ function effBulk(k){ const g=effGroup(k), gs=new Set(g);
 function cmpSet(k,v){ const c=state.cmp; if(k==="hide") c.hideEff.has(v)?c.hideEff.delete(v):c.hideEff.add(v); else c[k]=v; keepView(renderEffLines); syncURL(); }
 function cmpResetModels(){
   $("#effq").value=""; $("#efflist").hidden=true; effHover(null);
-  effSetPicks(effPreset("default")); try{localStorage.removeItem(EFF_KEY);}catch(e){}
-  keepView(()=>{renderEffLines(); renderSpeedQ(filtered());}); syncURL();
+  compared.clear(); boardPicksChanged(); keepView(render);
 }
 function cmpResetView(){
   state.cmp={linear:false,pareto:false,labels:true,hideEff:new Set()};
@@ -2645,7 +2903,7 @@ const cmpSheet={open:false,from:null,y:0,mq:matchMedia("(max-width:700px)"),
   cmpSheet.mq.addEventListener("change",()=>cmpSheet.hide());
   $$('[data-cmp="reset-models"]').forEach(b=>b.onclick=cmpResetModels);
   $$('[data-cmp="reset-view"]').forEach(b=>b.onclick=cmpResetView);
-  $('[data-cmp="clear"]').onclick=()=>effChange([]);
+  $('[data-cmp="clear"]').onclick=()=>effChange([],true);
   $('[data-cmp="pareto"]').onclick=()=>cmpSet("pareto",!state.cmp.pareto);
   $('[data-cmp="labels"]').onclick=()=>cmpSet("labels",!state.cmp.labels);
   $$(".seg [data-scale]").forEach(b=>b.onclick=()=>cmpSet("linear",b.dataset.scale==="linear"));
@@ -2657,7 +2915,7 @@ function renderEffCost(){
   effLines("#c-effcost","#effkey2",pick,"cost",{fmt:money,title:"Cost per Intelligence Index task — log scale",
     aria:"Intelligence against cost per task at each effort level"});
   effContext("#effctx-cost",pick,"cost","cost per index task");
-  $("#efflens").innerHTML=state.lens==="api"?"":"<b>On a subscription</b> nobody bills this figure, but vendors count plan usage in tokens weighted by model, so read it as how fast a setting draws down a plan's allowance. The Subscriptions tab draws the same comparison for one plan at a time.";
+  $("#efflens").textContent=state.lens==="api"?"":"API costs are not subscription usage limits.";
   return pick;
 }
 function renderEffLines(){
@@ -2665,6 +2923,10 @@ function renderEffLines(){
   effLines("#c-efflat","#effkey3",pick,"ttft",{fmt:v=>(v>=10?Math.round(v):+v.toFixed(1))+" s",title:"Seconds to first answer token — log scale",
     aria:"Intelligence against time to first answer token at each effort level"});
   effContext("#effctx-lat",pick,"ttft","time to first answer token");
+  if(state.sec==="effcost"||state.sec==="efflat"){
+    const k=state.sec==="effcost"?"cost":"ttft";
+    chartOmissions(pick.filter(m=>effRowsAll(m).some(r=>r[k]>0&&!state.cmp.hideEff.has(r.e))));
+  }
 }
 const EFF_XLABEL={cost:"Cost per index task",ttft:"Time to first answer token",speed:"Output speed"};
 const effCmp=()=>{const c=state.cmp||{}; return {linear:!!c.linear,pareto:!!c.pareto,labels:c.labels!==false,hideEff:new Set(c.hideEff||[])};};
@@ -2682,7 +2944,7 @@ function effLines(hostSel,keySel,pick,xk,o){
   const seen=new Set(series.flatMap(q=>q.rs.map(r=>r.e)));
   $(keySel).innerHTML=EFF_ORDER.filter(e=>seen.has(e)).map(e=>`<span><i style="width:${EFF_R[e]*2}px;height:${EFF_R[e]*2}px;${e==="none"?"box-sizing:border-box;border:2px solid var(--ink-3)":"background:var(--ink-3)"}"></i>${EFF_NAME[e]}</span>`).join("");
   if(!series.length){
-    host.innerHTML=`<p class="empty">${!pick.length?"Add at least one model above.":meas.length?"Every effort level measured for the picked models is hidden.":"None of the picked models has this measured."}</p>`;
+    host.innerHTML=`<p class="empty">${!pick.length&&!compared.size&&!filtersOn()?"Choose a model to compare.":meas.length?"All matching effort levels are hidden.":"No measured settings for this selection."}</p>`;
     if(U.pin&&U.pin.host===hostSel) U.pin=null; effApply(); return; }
   const lab=cmp.labels, W=fitW(host,980),nar=W<600,H=nar?Math.round(W*1.15):Math.max(340,Math.min(560,(innerHeight-secOff()-(host.getBoundingClientRect().top-$("#p-quad").getBoundingClientRect().top)-32)*W/(host.clientWidth||W))),ml=nar?46:62,mr=nar?14:lab?196:24,mt=22,mb=58,iw=W-ml-mr,ih=H-mt-mb, lx=Math.log10;
   const P=series.flatMap(q=>q.rs.map(r=>({m:q.m,col:q.col,r,rad:EFF_R[r.e]}))), xs=P.map(p=>p.r[xk]);
@@ -2844,9 +3106,9 @@ state.effLv="high";
 function renderEffLevel(rows,lvls){
   const at=lv=>rows.map(m=>({m,r:effRows(m).find(r=>r.e===lv)})).filter(o=>o.r);
   refill($("#efflvsel"),lvls.map(e=>`<button type="button" class="chip" data-k="${e}" data-lv="${e}" aria-pressed="${e===state.effLv}">${EFF_NAME[e]} <span class="eff">${at(e).length}</span></button>`).join(""));
-  $$("#efflvsel .chip").forEach(b=>b.onclick=()=>{state.effLv=b.dataset.lv; renderCharts(filtered());});
+  $$("#efflvsel .chip").forEach(b=>b.onclick=()=>{state.effLv=b.dataset.lv; renderCharts(filtered()); syncURL();});
   const d=at(state.effLv).sort((a,b)=>b.r.aaii-a.r.aaii||(a.r.cost??1e9)-(b.r.cost??1e9));
-  $("#c-efflevel").innerHTML=d.length?hbarSvg(d.map(({m,r})=>({name:m.name,v:r.aaii,fill:idFill(m),
+  $("#c-efflevel").innerHTML=d.length?hbarSvg(d.map(({m,r})=>({name:m.name,v:r.aaii,fill:rankFill(m),
       label:r.aaii+(r.cost!=null?"  "+money(r.cost)+"/task":""),
       tip:modelTip(m,[["Effort",EFF_NAME[r.e]],["Index",r.aaii],["Cost per index task",r.cost!=null?money(r.cost):"—"],["Output speed",r.speed!=null?r.speed+" tok/s":"—"],["Time to first answer token",r.ttft!=null?r.ttft+" s":"—"]])})),
     {aria:"Intelligence Index at "+EFF_NAME[state.effLv]+" effort, ranked",host:$("#c-efflevel"),W:980,ml:200,mr:140,rowH:21})
@@ -2860,15 +3122,26 @@ const AA_TASK_CHARTS=[
   {id:"tasktime",get:r=>r.intelligenceIndexTimePerTask==null?null:r.intelligenceIndexTimePerTask/60,title:"Minutes per Index task (AA inference estimate)",format:v=>v.toFixed(1)+" min"},
   {id:"tasktotal",get:r=>r.intelligenceIndexCost?.total,title:"USD to run AA's Index evaluation workload",format:money}
 ];
-function aaTaskRows(id,effort="all"){
+// Resolve releases by the cited AA permalink, not a fuzzy match on display names.
+const aaReleases=new Map(AA_TASK_SNAPSHOT.rows.flatMap(r=>[[r.slug,r.release.slug],[r.release.slug,r.release.slug]]));
+const aaReleaseFor=new Map(MODELS.map(m=>[m,aaReleases.get(m.s.aaii?.[2]?.match(/artificialanalysis\.ai\/models\/([\w.-]+)/)?.[1])]));
+function aaScope(){
+  if(!compared.size&&!filtersOn()) return AA_TASK_SNAPSHOT.rows;
+  const releases=new Set(filtered().map(m=>aaReleaseFor.get(m)).filter(Boolean));
+  return AA_TASK_SNAPSHOT.rows.filter(r=>releases.has(r.release.slug));
+}
+function aaTaskRows(id,effort="all",source=aaScope()){
   const c=AA_TASK_CHARTS.find(c=>c.id===id);
-  return AA_TASK_SNAPSHOT.rows.filter(r=>(effort==="all"||aaTaskEffort(r)===effort)&&r.intelligenceIndex!=null&&Number.isFinite(c.get(r))&&c.get(r)>0);
+  return source.filter(r=>(effort==="all"||aaTaskEffort(r)===effort)&&r.intelligenceIndex!=null&&Number.isFinite(c.get(r))&&c.get(r)>0);
 }
 const aaTaskModels=[...new Map(AA_TASK_SNAPSHOT.rows.map(r=>[r.release.slug,{name:r.release.name,prov:r.creator?.name||"Unknown",open:r.isOpenWeights}])).entries()];
 const aaTaskModel=new Map(aaTaskModels), aaRoster=[...aaTaskModel.values()];
 function aaTaskSidebar(rows){
+  const plotted=new Set(rows.map(r=>r.release.slug));
+  chartOmissions(filtered().filter(m=>plotted.has(aaReleaseFor.get(m))));
   $("#modelheading").textContent="Published settings";
-  $("#modelhelp").textContent="Showing the plotted AA v5.0.2 variants. Use this chart’s effort filter; board filters do not apply.";
+  $("#modelhelp").textContent=compared.size||filtersOn()?"Matching AA settings":"Full AA snapshot";
+  $("#shown").textContent=rows.length; $("#shownunit").textContent="settings";
   $("#viewmodels").innerHTML=rows.map(r=>{const m=aaTaskModel.get(r.release.slug);return `<li><i style="background:${rosterColor(m,aaRoster)}"></i><span>${esc(r.name)}<small>${esc(m.prov)} · ${m.open?"Open weights":"Proprietary"}</small></span></li>`;}).join("")||"<li>No plotted variants at this setting.</li>";
 }
 function renderAATasks(){
@@ -2879,25 +3152,28 @@ function renderAATasks(){
     if(!select.options.length){
       const efforts=[...new Set(source.rows.map(aaTaskEffort))];
       select.innerHTML='<option value="all">All published settings</option>'+efforts.map(e=>`<option value="${esc(e)}">${esc(e==="unspecified"?"Not specified by AA":e)}</option>`).join("");
-      select.onchange=()=>renderAATasks();
+      select.onchange=()=>{state.taskEffort=select.value; renderAATasks(); syncURL();};
     }
-    const rows=aaTaskRows(c.id,select.value), candidates=source.rows.filter(r=>select.value==="all"||aaTaskEffort(r)===select.value), n=candidates.length,
+    select.value=state.taskEffort;
+    const scope=aaScope(), rows=aaTaskRows(c.id,select.value,scope), candidates=scope.filter(r=>select.value==="all"||aaTaskEffort(r)===select.value), n=candidates.length,
       missing=candidates.filter(r=>c.get(r)==null).length, zero=candidates.filter(r=>c.get(r)===0).length;
-    $("#"+c.id+"-count").textContent=`${rows.length} of ${n} source variants plotted; ${missing} missing, ${zero} zero-valued (zeros cannot appear on a log axis; retained in the table). AA ${source.indexVersion} · ${source.observedAt.slice(0,10)} UTC. Lower horizontal values use fewer resources; higher vertical values score better.`;
+    $("#"+c.id+"-count").textContent=`${rows.length} of ${n} settings${missing?` · ${missing} missing`:""}${zero?` · ${zero} zero (log scale)`:""}`;
     aaTaskSidebar(rows);
     const pts=rows.map(r=>({sourceId:r.id,x:c.get(r),y:r.intelligenceIndex,label:r.shortName||r.name,fill:rosterColor(aaTaskModel.get(r.release.slug),aaRoster),
       tip:`<b>${esc(r.name)}</b><span class="tl">AA v${source.indexVersion} · ${esc(r.slug)}</span><span class="tl">${esc(r.suffix||r.effort?.label||"Setting not specified by AA")}</span>`
         +`<span class="tl">Index: ${r.intelligenceIndex.toFixed(2)}</span><span class="tl">${esc(c.title)}: ${esc(c.format(c.get(r)))}</span>`}));
-    host.innerHTML=pts.length?scatterSvg(pts,{host,aria:`${c.title} versus AA v${source.indexVersion} intelligence at the exact published setting`,xfmt:c.format,yfmt:v=>String(Math.round(v)),xtitle:c.title,ytitle:`AA Intelligence Index v${source.indexVersion}`,maxLab:16}):'<p class="empty">No positive values to plot on a log axis for this setting; zero and missing values remain in the table.</p>';
+    host.innerHTML=pts.length?scatterSvg(pts,{host,aria:`${c.title} versus AA v${source.indexVersion} intelligence at the exact published setting`,xfmt:c.format,yfmt:v=>String(Math.round(v)),xtitle:c.title,ytitle:`AA Intelligence Index v${source.indexVersion}`,maxLab:16}):'<p class="empty">No measured settings to plot for this selection.</p>';
     wire(host);
   }
-  if(state.sec!=="tasktokens" || $("#aatask-table table")) return;
+  if(state.sec!=="tasktokens") return;
+  const settings=aaScope().filter(r=>state.taskEffort==="all"||aaTaskEffort(r)===state.taskEffort);
   $("#aatask-table").innerHTML='<table><thead><tr><th scope="col">AA model / setting</th><th scope="col">Index v5.0.2</th><th scope="col">Output tokens/task</th><th scope="col">Reasoning tokens/task</th><th scope="col">Answer tokens/task</th><th scope="col">Time/task (seconds)</th><th scope="col">USD / weighted task</th><th scope="col">USD / source Index run</th></tr></thead><tbody>'
-    +source.rows.map(r=>`<tr><th scope="row"><a href="${source.source}/${encodeURIComponent(r.release.slug)}" target="_blank" rel="noopener">${esc(r.name)}</a><small> · ${esc(r.slug)}</small></th>`
+    +settings.map(r=>`<tr><th scope="row"><a href="${source.source}/${encodeURIComponent(r.release.slug)}" target="_blank" rel="noopener">${esc(r.name)}</a><small> · ${esc(r.slug)}</small></th>`
       +[r.intelligenceIndex,r.intelligenceIndexOutputTokensPerTask?.output,r.intelligenceIndexOutputTokensPerTask?.reasoning,r.intelligenceIndexOutputTokensPerTask?.answer,r.intelligenceIndexTimePerTask,r.intelligenceIndexCostPerTask?.cost.total,r.intelligenceIndexCost?.total].map(v=>`<td>${number(v)}</td>`).join("")+"</tr>").join("")+"</tbody></table>";
 }
 
 function renderCharts(rows){
+  syncEffort();
   const levels=new Set(rows.flatMap(m=>effRows(m).map(r=>r.e))), lvls=EFF_ORDER.filter(e=>levels.has(e)).reverse();
   if(!levels.has(state.effLv)) state.effLv=lvls[0]||"high";
   chartLayout(rows); renderBarsets(rows); renderEffort(rows); renderEffLines(); renderEffLevel(rows,lvls); renderQuad(rows); renderSpeedQ(rows); renderPPP(rows); renderAATasks(); }
@@ -2907,7 +3183,7 @@ function renderPPP(rows){
     .map(m=>({m,v:val(m,"price")/val(m,"aaii")})).sort((a,b)=>a.v-b.v||a.m.name.localeCompare(b.m.name)).slice(0,22);
   const host=$("#ppp");
   if(!d.length){host.innerHTML='<p class="empty">No models with both a price and an Index score.</p>';return;}
-  host.innerHTML=hbarSvg(d.map(o=>({name:o.m.name,v:o.v,fill:idFill(o.m),label:"$"+o.v.toFixed(4),
+  host.innerHTML=hbarSvg(d.map(o=>({name:o.m.name,v:o.v,fill:rankFill(o.m),label:"$"+o.v.toFixed(4),
       tip:`<b>${esc(o.m.name)}</b><span class="tl"><span>Per index point</span><span>$${o.v.toFixed(4)}</span></span>`
         +`<span class="tl"><span>Blended price</span><span>$${val(o.m,"price").toFixed(2)}</span></span>`
         +`<span class="tl"><span>Index</span><span>${val(o.m,"aaii")}</span></span>`})),
@@ -2953,14 +3229,74 @@ function renderCoverage(host,rows){
   });
 }
 
+const HM_KEY=["aaii","tb40","webdev","deepswe","tbsci","tau2air","hle","gpqa","arc2","lmarena","speed","ttft","ctx"];
+const HM_GROUPS=[["key","Key"],["coding","Coding"],["agentic","Agents"],["reasoning","Reasoning"],["headline","Index & speed"],["all","All"]];
+const hmState={view:"heat",group:"key",sort:"aaii",dir:-1,single:null};
+function benchGroupKeys(g){
+  if(g==="key") return HM_KEY.filter(k=>BENCH[k]&&!isArch(k));
+  if(g==="all") return HM_GROUPS.slice(1,-1).flatMap(([group])=>benchGroupKeys(group));
+  const keys=BENCH_ORDER.filter(k=>!isArch(k)&&(BENCH[k].g===g||g==="headline"&&BENCH[k].g==="speed"));
+  if(g==="headline") keys.splice(keys.indexOf("speed")+1,0,"ttft");
+  if(state.lens==="api"){
+    if(g==="headline") keys.push("price","costTask");
+    if(g==="reasoning") keys.push("arc2cost","weirdmlCost");
+  }
+  return [...new Set(keys)].filter(k=>!isArch(k));
+}
+// Only catalog IDs and numerical measurements enter the markup; escape all embedded labels and notes.
+function buildHeatmap(rows){
+  const keys=benchGroupKeys(hmState.group);
+  if(!rows.length) return '<p class="empty">Nothing matches those filters.</p>';
+  if(!keys.length) return '<p class="empty">No active benchmarks in this group.</p>';
+  if(hmState.sort!=="name"&&!keys.includes(hmState.sort)){
+    hmState.sort=keys[0]; hmState.dir=BENCH[keys[0]].hi?-1:1;
+  }
+  const sk=hmState.sort, dir=hmState.dir;
+  const stats=Object.fromEntries(keys.map(k=>{
+    const vs=rows.map(m=>val(m,k)).filter(v=>v!=null);
+    return [k,{min:Math.min(...vs),max:Math.max(...vs),n:vs.length}];
+  }));
+  const sorted=[...rows].sort((a,b)=>{
+    if(sk==="name") return dir*a.name.localeCompare(b.name);
+    const va=val(a,sk), vb=val(b,sk);
+    if((va==null)!==(vb==null)) return va==null?1:-1;
+    return dir*(va-vb)||(val(b,"aaii")??-Infinity)-(val(a,"aaii")??-Infinity)||a.name.localeCompare(b.name);
+  });
+  const icon='<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path stroke="currentColor" stroke-width="2" d="M0 2h12M0 6h8M0 10h5"/></svg>';
+  const head=["name",...keys].map(k=>{
+    const B=BENCH[k], on=k===sk, label=B?B.l:"Model";
+    const hint=B?`${label} · ${B.hi?"higher":"lower"} is better · ${stats[k].n}/${rows.length} scored`:label;
+    return `<th class="${B?"hm-b":"hm-m"}" scope="col" data-k="${k}"${on?` data-active aria-sort="${dir===1?"ascending":"descending"}"`:""}>`
+      +(B?'<div class="hm-bh">':"")+`<button type="button" class="thbtn hm-sort" data-hm-sort="${k}" title="${esc(hint)}" aria-label="Sort by ${esc(label)}">${esc(B?B.s:label)}${B&&!B.hi?" ↓":""}${on?`<span aria-hidden="true">${dir===1?"▴":"▾"}</span>`:""}</button>`
+      +(B?`<button type="button" class="hm-open" data-bench-rank="${k}" aria-label="Open ${esc(label)} ranking" title="Open ${esc(label)} ranking">${icon}</button></div>`:"")+"</th>";
+  }).join("");
+  const body=sorted.map((m,ri)=>{
+    const cells=keys.map((k,ci)=>{
+      const B=BENCH[k], sc=m.s[k], st=stats[k], attr=`data-k="${k}" tabindex="${ri||ci?-1:0}"`;
+      if(!sc) return `<td class="hm-c na" ${attr} aria-label="${esc(`${m.name}, ${B.l}: no recorded score`)}">—</td>`;
+      const [v,q,note]=sc, disp=fmt(v,B.f);
+      const norm=st.max>st.min?(B.hi?(v-st.min)/(st.max-st.min):(st.max-v)/(st.max-st.min)):0.5;
+      const tip=`<b>${esc(m.name)}</b><span class="tl"><span>${esc(B.l)}</span><span>${esc(disp)}</span></span>`
+        +`<span class="tl"><span>Raw value</span><span>${v}</span></span><span class="tl"><span>${B.hi?"Higher":"Lower"} is better</span><span>${esc(QL[q])}</span></span>`
+        +(note?`<span class="tlist">${esc(note)}</span>`:"");
+      const aria=`${m.name}, ${B.l}: ${disp} (raw ${v}), ${QL[q]}, ${B.hi?"higher":"lower"} is better`;
+      return `<td class="hm-c ${q}${norm===1?" best":""}" ${attr} data-raw="${v}" data-q="${q}" data-heat="${norm.toFixed(3)}" style="--h:${norm.toFixed(3)}" aria-label="${esc(aria)}" data-tip="${esc(tip)}">${esc(disp)}${q!=="ind"?`<i class="q ${q}" aria-hidden="true"></i>`:""}</td>`;
+    }).join("");
+    return `<tr data-m="${esc(m.name)}"><th class="hm-m" scope="row" title="${esc(m.name)} · ${esc(m.prov)}">${esc(m.name)}</th>${cells}</tr>`;
+  }).join("");
+  return `<div class="hm-legend"><span class="hm-scale">Worst<i aria-hidden="true"></i>Best</span><span>↓ Lower is better</span>
+    <span><i class="q ven" aria-hidden="true"></i>Vendor</span><span><i class="q unv" aria-hidden="true"></i>Unverified</span><span>— Missing</span>
+    <span class="hm-meta">${rows.length} model${rows.length===1?"":"s"} · ${keys.length} benchmarks</span></div>
+    <div class="hm-wrap"><table class="hm-tab" id="hm-table"><caption class="vh">Benchmark scores, shaded relative to each column</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
 function renderBench(rows){
   const host=$("#benchhost"), archiveOpen=$(".archive",host)?.open, charts=new Map();
   const previous=$(".covwrap",host), top=previous?.scrollTop??0, left=previous?.scrollLeft??0;
+  const prevHm=$(".hm-wrap",host), hTop=prevHm?.scrollTop??0, hLeft=prevHm?.scrollLeft??0;
   const groups=[["coding","Coding & software engineering"],["agentic","Agents & computer use"],
                 ["reasoning","Reasoning, knowledge & human preference"],["headline","Index & throughput"]];
   let out=`<div class="card" style="margin-bottom:22px">
-    <div class="cardhead"><div><h2>What has actually been measured</h2>
-      <p class="sub">One square per model per benchmark. A colored square means a recorded score. A blank can mean the evaluator has not published a result or that the source could not be verified during the refresh.</p></div></div>
+    <div class="cardhead"><h2>Benchmark coverage</h2></div>
     <div id="coverage"></div>
     <div class="covlegend">
       <span><i style="background:var(--accent)"></i>Proprietary, independently run</span>
@@ -2970,7 +3306,7 @@ function renderBench(rows){
       <span><i style="background:var(--surface-3)"></i>No recorded score</span>
     </div></div>`;
   groups.forEach(([g,title])=>{
-    const keys=BENCH_ORDER.filter(k=>!isArch(k)&&(BENCH[k].g===g||g==="headline"&&BENCH[k].g==="speed"));
+    const keys=benchGroupKeys(g);
     if(!keys.length) return;
     out+=`<h2 style="font-family:Archivo;font-size:15px;margin:28px 0 12px;letter-spacing:-.01em">${title}</h2><div class="bgrid">`+keys.map(k=>benchCard(k,rows,charts)).join("")+"</div>";
   });
@@ -2978,18 +3314,76 @@ function renderBench(rows){
   out+=`<details class="archive"${archiveOpen?" open":""}><summary><h2>Archived benchmarks</h2></summary>
     <p class="sub">${ak.length} benchmarks kept for reference because they are saturated, superseded or no longer updated.</p>
     <div class="bgrid" style="margin-top:14px">${ak.map(k=>benchCard(k,rows,charts)).join("")}</div></details>`;
-  host.innerHTML=out;
-  renderCoverage($("#coverage"),rows);
-  const wrap=$(".covwrap",host); if(wrap){ wrap.scrollTop=top; wrap.scrollLeft=left; }
+  host.innerHTML=`<div class="hm-bar"><span class="seg" role="group" aria-label="Benchmark view">
+    <button type="button" id="heatview">Heatmap</button><button type="button" id="rankview">Rankings &amp; coverage</button></span>
+    <span class="hm-groups" role="group" aria-label="Benchmark group">${HM_GROUPS.map(([id,lab])=>`<button type="button" class="chip" data-hm-group="${id}" aria-pressed="${hmState.group===id}">${lab}</button>`).join("")}</span></div>
+    <section id="heatmap" class="card" aria-label="Benchmark heatmap"></section><div id="benchranks" hidden>${out}</div>`;
+  const heat=$("#heatmap"), ranks=$("#benchranks"), archive=$(".archive",ranks);
   const draw=root=>$$("[data-bench-bars]",root).forEach(el=>{
     const k=el.dataset.benchBars; el.innerHTML=barSvg(charts.get(k),k,el); wire(el,{focus:true});
     el.onkeydown=e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.hasAttribute("data-tip")){
       e.preventDefault(); tipEl=e.target; showTip(tipEl.dataset.tip,tipPt(tipEl));
     } };
   });
-  $$("#benchhost > .bgrid").forEach(draw);
-  const archive=$(".archive",host); if(archiveOpen) draw(archive);
-  archive.ontoggle=()=>{ if(archive.open&&!$("svg",archive)) draw(archive); };
+  function paintHeat(reset=false){
+    const prev=$(".hm-wrap",heat), y=prev?.scrollTop??hTop, x=prev?.scrollLeft??hLeft;
+    hideTip(); heat.innerHTML=buildHeatmap(rows); wire(heat);
+    const wrap=$(".hm-wrap",heat); if(!wrap) return;
+    wrap.style.setProperty("--hm-first",$(".hm-m",wrap).offsetWidth+"px");
+    if(!reset){ wrap.scrollTop=y; wrap.scrollLeft=x; }
+  }
+  let fullSize=false;
+  function setView(view,single=null){
+    const card=single&&$("#bench-card-"+single,ranks);
+    hideTip(); hmState.view=view; hmState.single=card?single:null;
+    const isHeat=view==="heat";
+    heat.hidden=!isHeat; ranks.hidden=isHeat; $(".hm-groups",host).hidden=!isHeat;
+    $("#heatview").setAttribute("aria-pressed",isHeat); $("#rankview").setAttribute("aria-pressed",!isHeat&&!card);
+    $(".hm-target",ranks)?.classList.remove("hm-target");
+    ranks.classList.toggle("single",!!card);
+    if(card){ card.classList.add("hm-target"); draw(card); fullSize=false; return; }
+    if(isHeat&&!heat.childElementCount) paintHeat();
+    if(!isHeat&&!$("#coverage").childElementCount){
+      renderCoverage($("#coverage"),rows);
+      const wrap=$(".covwrap",ranks); if(wrap){ wrap.scrollTop=top; wrap.scrollLeft=left; }
+    }
+    if(!isHeat&&!fullSize){
+      $$("#benchranks > .bgrid").forEach(draw); if(archive.open) draw(archive);
+      fullSize=true;
+    }
+  }
+  archive.ontoggle=()=>{ if(!ranks.hidden&&archive.open&&!$("svg",archive)) draw(archive); };
+  $("#heatview").onclick=()=>{
+    const prev=hmState.single;
+    setView("heat");
+    if(prev) $(`[data-bench-rank="${prev}"]`,heat)?.focus();
+  };
+  $("#rankview").onclick=()=>setView("rank");
+  $$("[data-hm-group]",host).forEach(b=>b.onclick=()=>{
+    hmState.group=b.dataset.hmGroup;
+    $$("[data-hm-group]",host).forEach(x=>x.setAttribute("aria-pressed",x===b));
+    paintHeat(true);
+  });
+  heat.onclick=e=>{
+    const b=e.target.closest("button"); if(!b) return;
+    const k=b.dataset.hmSort;
+    if(k){
+      hmState.dir=hmState.sort===k?-hmState.dir:k==="name"||!BENCH[k].hi?1:-1;
+      hmState.sort=k; paintHeat(); $(`[data-hm-sort="${k}"]`,heat).focus({preventScroll:true});
+    }else if(b.dataset.benchRank){
+      setView("rank",b.dataset.benchRank);
+      $(".hm-target",ranks).focus({preventScroll:true});
+      $(".hm-bar",host).scrollIntoView({block:"nearest"});
+    }
+  };
+  heat.onkeydown=e=>{
+    const cell=e.target.closest("td.hm-c"); if(!cell) return;
+    if((e.key==="Enter"||e.key===" ")&&cell.dataset.tip){ e.preventDefault(); tipEl=cell; showTip(cell.dataset.tip,tipPt(cell)); return; }
+    const row=cell.parentElement, c=cell.cellIndex;
+    const next={ArrowRight:cell.nextElementSibling,ArrowLeft:c>1&&cell.previousElementSibling,ArrowDown:row.nextElementSibling?.cells[c],ArrowUp:row.previousElementSibling?.cells[c],Home:row.cells[1],End:row.lastElementChild}[e.key];
+    if(next){ e.preventDefault(); cell.tabIndex=-1; next.tabIndex=0; next.focus(); }
+  };
+  setView(hmState.view,hmState.single);
 }
 function benchCard(k,rows,charts){
   const B=BENCH[k];
@@ -2997,17 +3391,18 @@ function benchCard(k,rows,charts){
   const d=scored.slice(0,12), notable=rows.filter(m=>val(m,k)==null&&m.tier==="frontier").map(m=>m.name);
   const count=`${rows.length} model${rows.length===1?"":"s"} in view`;
   if(d.length) charts.set(k,d);
-  return `<div class="card"><div class="bhead"><h3>${B.l}</h3><span class="bmeta">${B.src} · ${B.asof}</span></div>
+  return `<div class="card" id="bench-card-${k}" tabindex="-1"><div class="bhead"><h3>${B.l}</h3><span class="bmeta">${B.src} · ${B.asof}</span></div>
+    <div class="legend rankkey"><span>${B.hi?"Higher":"Lower"} is better${k==="ttft"?" · seconds":""}</span><span><i style="background:var(--accent)"></i>Proprietary</span><span><i style="background:var(--open)"></i>Open weights</span></div>
     ${B.arch?`<p class="missing" style="margin:6px 0 8px"><b>Archived.</b> ${esc(B.arch)}</p>`:""}
-    <p class="bsub">${B.d}</p>
-    ${B.warn?`<div class="warnbox"><b>Caveat.</b> ${B.warn}</div>`:""}
     ${d.length?`<div data-bench-bars="${k}"></div>`:`<p class="empty">No verified score is recorded for the ${count}.</p>`}
-    <p class="cardmeta">${scored.length} of ${count} ${scored.length===1?"has":"have"} a score${scored.length>12?` · showing the top 12`:""}.</p>
+    <details class="guide"><summary>${scored.length}/${rows.length} scored${scored.length>12?" · top 12":""} · Details</summary>
+    <p class="bmeta rank-source">${B.src} · ${B.asof}</p>
+    <p class="bsub">${B.d}</p>
     ${notable.length&&!B.arch?`<p class="missing">No recorded score for <b>${notable.slice(0,6).map(esc).join("</b>, <b>")}</b>${notable.length>6?` and ${notable.length-6} more`:""}.</p>`:""}
-    <p class="bmeta" style="margin-top:10px"><a href="${B.url}" target="_blank" rel="noopener">${B.url.replace(/^https:\/\//,"")}</a></p></div>`;
+    <p class="bmeta" style="margin-top:10px"><a href="${B.url}" target="_blank" rel="noopener">${B.url.replace(/^https:\/\//,"")}</a></p></details></div>`;
 }
 function barSvg(d,k,host){
-  const B=BENCH[k], rowH=24, W=fitW(host,560), ml=Math.min(176,Math.round(W*.4)), mr=76, H=d.length*rowH+8, iw=W-ml-mr;
+  const B=BENCH[k], rowH=24, W=fitW(host,host.closest(".hm-target")?980:560), ml=Math.min(176,Math.round(W*.4)), mr=76, H=d.length*rowH+8, iw=W-ml-mr;
   const vals=d.map(m=>val(m,k)), max=Math.max(...vals);
   const pid="hx"+k;
   let s=`<svg width="${W}" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(B.l)} ranked"><defs>
@@ -3033,6 +3428,7 @@ function barSvg(d,k,host){
   return s+(anyVen?`<p class="bmeta" style="margin-top:6px">Hatched bars marked * are vendor-reported or unverified. Hover or select a bar for source details.</p>`:"");
 }
 
+// Editorial notes checked by scripts/check-data.mjs, not rendered in the UI.
 const CAVEATS=[
  ["A subscription price does not say how much you get","Vendors publish what a plan costs and which models it includes, but rarely the size of its allowance. Anthropic, Google and xAI state limits as multiples of another tier, OpenAI gives message ranges for Plus and no numbers for Pro, and none of them publishes a weekly total. So the board never says how many tasks a flat-rate plan covers, and the Pareto frontier of plans ranks what a fee unlocks, not how long it lasts."],
  ["Usage per task is a stand-in, not a meter","On the Subscriptions tab the usage axis is Artificial Analysis's cost per Index task at API list prices. No flat-rate subscription bills that figure. It is used because vendors say plan usage is counted in tokens and weighted by model: Google's Antigravity quota varies with the amount of work the agent does, OpenAI's credit rates keep the ratios of its API prices, and Anthropic says Fable and higher effort use limits faster. Caching, off-peak rates and plan-specific weights can move the real draw, so read it as a ranking of settings inside one plan."],
@@ -3048,7 +3444,7 @@ const CAVEATS=[
  ["Release coverage is uneven","Fable 5.2 was released 9 Nov 2026. Only retrieved and verified results are included; missing scores remain blank rather than being inferred from Fable 5.1, Mythos 5.2, or marketing claims. Earlier models also retain gaps where their evaluators have no readable result. Absence from a fetched page does not establish that a model was never evaluated."],
  ["The Intelligence Index changed underneath the board","Artificial Analysis moved to v5 on 27 Oct 2026 and to v5.0.2 thereafter (Terminal-Bench 4.1 replacing 4.0 and FrontierCode-AA 2.0 regraded). After both AA’s models page and intelligence methodology page confirmed v5.0.2, the entire board migrated on 13 Dec 2026 UTC to one unified v5.0.2 cohort across default Board ranking, picks, effort charts, prices-per-point, subscription reachability and the wider 186-variant task charts. Superseded v5.0.1 (AAII v5.0.1) and v4.3.2 (AAII v4) scores remain archived separately on the Benchmarks tab and never serve as fallbacks. Remaining source gaps are kept blank rather than inferred: models without AA cost or performance telemetry (such as Muse Wonder Full, Ling-3.2-air and GPT-6.3 Astra persistent speed/latency) stay blank, Inkling Small’s unlabelled default row is not assigned a guessed effort level, and K2 Horizon’s unverified free-tier price/cost remains omitted on the board."],
  ["The default view hides superseded models","Opus 5, Fable 5, GPT-5.6 Sol, Grok 4.6, Gemini 3.7 Flash and others moved to Previous gen when their replacements shipped. Turn on the Previous gen chip to bring them back — useful when a new model's vendor table only compares against the old generation."],
- ["Older and lower-ranked models are archived","The Board keeps a model in view while its Index score reaches the 30th-best on the board, a listed subscription includes it, its Index score reaches the 10th-best among open-weights models, or it was released in the 30 days up to the snapshot date. Archived models keep every score and note. Use the Archive chip or Show archived models under the Board table to bring them back."],
+ ["Older and lower-ranked models are archived","The Board keeps a model in view while it is pinned, its Index score reaches the 30th-best on the board, a listed subscription includes it, its Index score reaches the 10th-best among open-weights models, or it was released in the 30 days up to the snapshot date. Qwen4 35B A3B is pinned as a self-hosted reference. Archived models keep every score and note. Use the Archive chip or Show archived models under the Board table to bring them back."],
  ["Safeguards and model variants matter","Anthropic’s 9 Nov launch table labels the Mythos 5.2-only evaluations separately from the evaluations used in the board’s Fable 5.2 row. FrontierCode 2.0 uses extra high effort for Fable 5.2, max for OpenAI’s GPT-6.2 Astra and Sol, medium for Gemini 4 Carbon, and high for Gemini 4 Neon. Chartography lists Google DeepMind’s no-tools run for Neon. Remote Labor Index uses high effort for Fable 5.2. Check the row notes for the model variant, effort and tools used."],
  ["Vendors disagree when they run the same benchmark","xAI's August table scores Fable 5 at 1741 on GDPval-AA v2; Anthropic's September table scores it at 1723. Same benchmark, same model, two runs, 18 points apart. CursorBench is the counter-example — both vendors got 70.5% for Fable 5 and 67.2% for GPT-5.6 Sol — which is why Grok appears in that column and not in GDPval."],
  ["Some release candidates remain excluded","Apodex 1.1 lacks a verified vendor announcement in the retained audit. Agnes AI’s Theta-specific docs and pricing are traceable, but its claimed 7 Nov release date and numerical context remain unverified. Motif 3’s conflicting Index readings remain unresolved. GLM-5.4 was added on 12 Dec 2026 after reaching general API availability with independent AA v5.0.2, Vals AI Terminal-Bench 4.0 and Arena WebDev results. DaisyRose-27B (18 Nov) remains vendor-results-only: its TB4.1 internal mini-swe-agent result is not TB4.0 and no independent evaluation was found. Restricted cybersecurity editions (Claude Mythos 5/5.1/5.2, GPT-5.6 Cyber, GPT-6 Cyber) and unpriced preview checkpoints (Beam 2.0 Pre-RL Checkpoint, Nex N3-Flash-Preview) are excluded. DaisyRose card: https://huggingface.co/RadixArk/DaisyRose-27B"],
@@ -3056,17 +3452,17 @@ const CAVEATS=[
  ["Two model families have naming conflicts","Arena lists Grok under the org name SpaceXAI while ARC Prize says xAI. OpenAI's marketing page prices GPT-5.6 Sol at $5/$30 while its own developer docs say $2/$10. Both are noted where they appear."]
 ];
 function renderSources(){
-  $("#caveats").innerHTML=CAVEATS.map(([h,p])=>`<div class="srccard"><h3>${h}</h3><p>${p}</p></div>`).join("");
+
   $("#srclist").innerHTML=[...new Set([...BENCH_ORDER,...Object.keys(BENCH)])].map(k=>{
     const B=BENCH[k];
-    return `<div class="srccard"><h3>${B.l}${isArch(k)?' <span class="badge">Archived</span>':""}</h3><p>${B.d}</p>
+    return `<details class="srccard"><summary>${B.l}${isArch(k)?' <span class="badge">Archived</span>':""}</summary><p>${B.d}</p>
       <p style="font-size:11.5px;color:var(--ink-3)">${B.src} · snapshot ${B.asof}</p>
-      <a href="${B.url}" target="_blank" rel="noopener">${B.url.replace(/^https:\/\//,"")}</a></div>`;
+      <a href="${B.url}" target="_blank" rel="noopener">${B.url.replace(/^https:\/\//,"")}</a></details>`;
   }).join("");
   $("#planlist").innerHTML=Object.keys(PLAN_FAMILIES).map(f=>{const F=PLAN_FAMILIES[f], ps=PLANS.filter(p=>p.fam===f), lo=Math.min(...ps.map(p=>p.usd)), hi=Math.max(...ps.map(p=>p.usd));
-    return `<div class="srccard"><h3>${esc(F.l)}</h3><p>${esc(F.burn)}</p>
+    return `<details class="srccard"><summary>${esc(F.l)}</summary><p>${esc(F.burn)}</p>
       <p style="font-size:11.5px;color:var(--ink-3)">${esc(F.vendor)} · ${ps.length} plan${ps.length>1?"s":""}, ${lo===hi?usd(lo):usd(lo)+" to "+usd(hi)} a month · ${F.kind==="flat"?"flat-rate":"token-metered"} · vendor pages read ${planRead(f)}</p>
-      <a href="${F.url}" target="_blank" rel="noopener">${F.url.replace(/^https:\/\//,"")}</a></div>`;}).join("");
+      <a href="${F.url}" target="_blank" rel="noopener">${F.url.replace(/^https:\/\//,"")}</a></details>`;}).join("");
 }
 
 state.subPlan=null; state.subX="cost"; state.planOpen=null; state.planSort="fam"; state.planDir=1;
@@ -3090,7 +3486,7 @@ function renderRail(){
   const c=$("#minechip"), n=state.mine.size;
   c.textContent=n?"In my plans · "+n:"Pick my plans"; c.setAttribute("aria-pressed",state.onlyMine);
   c.title=n?"Show only the models your picked plans include on Board, Charts and Benchmarks":"Open the Subscriptions tab and pick the plans you pay for";
-  document.documentElement.toggleAttribute("data-has-plans",n>0);
+
 }
 function setLens(l){ state.lens=l; state.lensPin=false; try{localStorage.setItem(LENS_KEY,l);}catch(e){} renderRail(); renderPicks(); render();
   const sc=state.sec&&document.getElementById("ch-"+state.sec);
@@ -3139,17 +3535,17 @@ function subPicks(){
 
 function mineSummary(){
   const mine=myPlans();
-  if(!mine.length) return "No plan picked yet. Pick what you pay for and the Board marks the models you already have.";
+  if(!mine.length) return "";
   const tot=+mine.reduce((a,p)=>a+p.usd,0).toFixed(2), names=new Set(mine.flatMap(p=>Object.keys(p.models)));
   const best=mine.flatMap(planPts).sort((a,b)=>b.r.aaii-a.r.aaii||a.p.usd-b.p.usd)[0];
-  let out=`<b>${usd(tot)} a month</b> for ${mine.length} plan${mine.length>1?"s":""} covering <b>${names.size}</b> board model${names.size===1?"":"s"}.`;
-  if(!best) return out+" None of those models has an Index score at the settings the plans offer.";
-  out+=` The smartest setting you have is <b>${esc(best.m.name)}${effTag(best.r)}</b>, Index ${best.r.aaii}, on ${esc(planName(best.p))}.`;
+  let out=`<b>${usd(tot)} a month</b> · ${names.size} model${names.size===1?"":"s"}`;
+  if(!best) return out+" · No measured Index";
+  out+=` · Best: <b>${esc(best.m.name)}</b> (${best.r.aaii})`;
   const flat=PLANS.filter(p=>isFlat(p)&&p.usd>0&&!state.mine.has(p.id)&&planBest(p));
   const same=flat.filter(p=>planBest(p).r.aaii>=best.r.aaii&&p.usd<best.p.usd).sort((a,b)=>a.usd-b.usd)[0];
   const up=flat.filter(p=>planBest(p).r.aaii>best.r.aaii).sort((a,b)=>a.usd-b.usd||planBest(b).r.aaii-planBest(a).r.aaii)[0];
-  if(same) out+=` ${esc(planName(same))} reaches Index ${planBest(same).r.aaii} for ${usd(same.usd)} a month, with a different allowance.`;
-  if(up) out+=` The cheapest flat-rate step up is ${esc(planName(up))} at ${usd(up.usd)} a month: ${esc(planBest(up).m.name)}, Index ${planBest(up).r.aaii}.`;
+  if(same) out+=`<br>Similar or higher Index for less: ${esc(planName(same))} · ${usd(same.usd)}/mo · ${planBest(same).r.aaii}`;
+  if(up) out+=`<br>Higher Index: ${esc(planName(up))} · ${usd(up.usd)}/mo · ${planBest(up).r.aaii}`;
   return out;
 }
 function renderMine(){
@@ -3159,7 +3555,8 @@ function renderMine(){
       +"</span></div>";}).join(""));
   $$("#sbpick .chip").forEach(b=>b.onclick=()=>planToggle(b.dataset.plan));
   $("#sbsum").innerHTML=mineSummary();
-  $("#sbpickb").textContent=state.mine.size?"Edit your plans":"Pick your plans"; $("#sbasof").textContent=PLAN_ASOF;
+  $("#sbpickb").textContent=state.mine.size?`My plans · ${state.mine.size}`:"My plans";
+  $("#sball").textContent=`All ${PLANS.length} plans`; $("#sbasof").textContent=PLAN_ASOF;
 }
 function renderLadder(){
   hideTip();
@@ -3209,9 +3606,9 @@ function renderUse(){
   $("#sbuse-miss").innerHTML=skipped.length?`<b>Not drawn</b>, no Index score${xk==="cost"?" or cost":" or latency"} measured at the settings ${one?"the plan offers":"these plans offer"}: ${skipped.map(esc).join(", ")}.`:"";
   if(!pts.length){ host.innerHTML='<p class="empty">Artificial Analysis has not measured any of this plan\'s models at the settings it offers.</p>'; $("#sbuse-front").innerHTML=$("#sbuse-skip").innerHTML=""; return; }
   const lv=e=>EFF_ORDER.indexOf(e), paths=models.map(m=>({stroke:col(m),pts:pts.filter(q=>q.q.m===m).sort((a,b)=>lv(a.q.r.e)-lv(b.q.r.e))}));
-  host.innerHTML=scatterSvg(pts,{aria:"Index score against "+(xk==="cost"?"usage per task":"waiting time")+" for each model and effort level in the plan",host,H:520,maxLab:18,paths,
-    xfmt:xf,yfmt:v=>String(Math.round(v)),xtitle:xk==="cost"?"Usage per task: API-equivalent dollars per Index task":"Seconds to first answer token",
-    shortX:xk==="cost"?"Usage per Index task ($)":"Seconds to first answer token",ytitle:"AA Intelligence Index",front:"min"});
+  host.innerHTML=scatterSvg(pts,{aria:"Index score against "+(xk==="cost"?"API cost per Index task":"waiting time")+" for each model and effort level in the plan",host,H:520,maxLab:18,paths,
+    xfmt:xf,yfmt:v=>String(Math.round(v)),xtitle:xk==="cost"?"API cost per Index task ($)":"Seconds to first answer token",
+    shortX:xk==="cost"?"API cost per task ($)":"Seconds to first answer token",ytitle:"AA Intelligence Index",front:"min"});
   wire(host);
   const front=paretoFront(pts,"min");
   $("#sbuse-front").innerHTML=`<b>Worth running, ${xk==="cost"?"lightest":"quickest"} first:</b> `+front.map(q=>`${nm(q.q)} (${q.y} · ${xf(q.x)})`).join(" → ");
@@ -3255,14 +3652,14 @@ function renderPlanTable(){
   const th=$("#plantab thead"), tb=$("#plantab tbody"), k=state.planSort, f=PLAN_VAL[k];
   refill(th,"<tr>"+PLAN_COLS.map(([c,l,cl])=>`<th scope="col" class="${cl}${PLAN_KEEP.has(c)?" keep":""}"${PLAN_VAL[c]?` data-k="${c}"`:""}${c===k?` data-active aria-sort="${state.planDir>0?"ascending":"descending"}"`:""}>${PLAN_VAL[c]
     ?`<button type="button" class="thbtn" data-k="sort-${c}" aria-label="Sort by ${esc(l)}">${l} <span class="arw" aria-hidden="true">${c===k&&state.planDir>0?"▴":"▾"}</span></button>`
-    :c==="have"?'<span class="vh">Your plans</span>':l}</th>`).join("")+"</tr>");
+    :c==="have"?'Actions':l}</th>`).join("")+"</tr>");
   $$("th[data-k]",th).forEach(el=>el.onclick=()=>{ const c=el.dataset.k;
     if(state.planSort===c) state.planDir*=-1; else { state.planSort=c; state.planDir=c==="idx"||c==="n"||c==="per"?-1:1; } renderPlanTable(); });
   const rows=[...PLANS].sort((a,b)=>{const av=f(a), bv=f(b); if(av==null&&bv==null) return PLANS.indexOf(a)-PLANS.indexOf(b); if(av==null) return 1; if(bv==null) return -1;
     return state.planDir*(av-bv)||PLANS.indexOf(a)-PLANS.indexOf(b);});
   refill(tb,rows.map((p,i)=>{const b=planBest(p), F=planFam(p), on=state.planOpen===p.id, has=state.mine.has(p.id), pd=perDollar(p), br=planBreak(p), nu='<td class="mono na" title="Not published by the vendor">—</td>';
     return `<tr data-plan="${p.id}" class="${on?"open":""}${k==="fam"&&state.planDir>0&&i&&rows[i-1].fam!==p.fam?" fam0":""}">
-      <td class="l keep"><button type="button" class="have" data-have="${p.id}" data-k="have-${p.id}" aria-pressed="${has}" aria-label="${esc(planName(p))}: ${has?"remove from":"add to"} your plans" title="${has?"One of your plans. Select to remove it":"Add to your plans"}">${has?"✓":"+"}</button></td>
+      <td class="l keep"><button type="button" class="have" data-have="${p.id}" data-k="have-${p.id}" aria-pressed="${has}" aria-label="${esc(planName(p))}: ${has?"remove from":"add to"} your plans" title="${has?"One of your plans. Select to remove it":"Add to your plans"}">${has?"✓":"+"}</button>${cmpBtn(p)}</td>
       <td class="l keep"><span class="mname"><span class="dot" style="background:${isFlat(p)?"var(--accent)":"var(--ink-3)"}" title="${isFlat(p)?"Flat-rate":"Token-metered"}"></span><button type="button" class="rowbtn" data-k="plan-${p.id}" aria-expanded="${on}" aria-label="${esc(planName(p))}: ${on?"hide":"show"} plan details"><span class="chev" aria-hidden="true">${on?"▾":"▸"}</span>${esc(planName(p))}</button><span class="prov">${esc(F.vendor)}</span></span></td>
       <td class="mono keep">${usd(p.usd)}<span class="q ven" title="${QL.ven}"></span></td>
       ${b?`<td class="l">${esc(b.m.name)}${b.r.e!=="one"?`<span class="eff">${b.r.e}</span>`:""}</td><td class="mono keep">${b.r.aaii}</td>`:'<td class="l na" title="No model in the plan has an Index score at the settings it offers">—</td><td class="mono na keep">—</td>'}
@@ -3270,37 +3667,38 @@ function renderPlanTable(){
       ${p.x!=null?`<td class="mono">${planUse(p,1)}</td>`:nu}
       ${pd!=null?`<td class="mono">${famBase(p.fam)===p?"entry":pd.toFixed(2)+"×"}</td>`:nu}
       ${br!=null?`<td class="mono">${tasksN(br)} tasks</td>`:'<td class="mono na">—</td>'}</tr>`+(on?planDetail(p):"");}).join(""));
-  $$("#plantab tbody tr[data-plan]").forEach(tr=>tr.onclick=()=>{ state.planOpen=state.planOpen===tr.dataset.plan?null:tr.dataset.plan; renderPlanTable(); });
+  $$("#plantab tbody tr[data-plan]").forEach(tr=>tr.onclick=e=>{ if(e.target.closest("[data-sbcmp]")) return; state.planOpen=state.planOpen===tr.dataset.plan?null:tr.dataset.plan; renderPlanTable(); });
   $$("#plantab .have").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const id=b.dataset.have;
     planToggle(id); $(`#plantab .have[data-have="${id}"]`).focus({preventScroll:true}); });
 }
 state.subCap=20; state.subFlat=true; state.subMore=false; state.subCmp=new Set();
-const SUB_CAPS=[0,10,20,50,100,200,Infinity], SUB_CMP_MAX=4, SUB_SHOW=8;
+const SUB_CAPS=[0,10,20,50,100,200,Infinity], SUB_CMP_MAX=4;
 const capLab=c=>c===0?"Free":c===Infinity?"Any":"≤ "+usd(c);
 const feeTxt=p=>p.usd?usd(p.usd):"Free";
 const subFits=(p,flat)=>p.usd<=state.subCap&&planBest(p)&&(!flat||isFlat(p));
 const byScore=(a,b)=>planBest(b).r.aaii-planBest(a).r.aaii||a.usd-b.usd;
 const subShort=()=>FAM_ORDER.map(f=>PLANS.filter(p=>p.fam===f&&subFits(p,state.subFlat)).sort(byScore)[0]).filter(Boolean).sort(byScore);
 const ownBtn=p=>{const has=state.mine.has(p.id);
-  return `<button type="button" class="sb-btn own" data-own="${p.id}" data-k="own-${p.id}" aria-pressed="${has}" title="${has?"One of your plans. Select to remove it":"Add to your plans"}">${has?"✓ Yours":"I pay for this"}</button>`;};
+  return `<button type="button" class="sb-btn own" data-own="${p.id}" data-k="own-${p.id}" aria-pressed="${has}" aria-label="My plans: ${esc(planName(p))}">${has?"✓ My plan":"+ My plans"}</button>`;};
 const cmpBtn=p=>{const on=state.subCmp.has(p.id), full=!on&&state.subCmp.size>=SUB_CMP_MAX;
-  return `<button type="button" class="sb-btn cmpb" data-sbcmp="${p.id}" data-k="cmp-${p.id}" aria-pressed="${on}"${full?` disabled title="Up to ${SUB_CMP_MAX} plans side by side"`:""}>${on?"✓ Comparing":"Compare"}</button>`;};
+  return `<button type="button" class="sb-btn cmpb" data-sbcmp="${p.id}" data-k="cmp-${p.id}" aria-label="Compare ${esc(planName(p))}" aria-pressed="${on}"${full?` disabled title="Up to ${SUB_CMP_MAX} plans side by side"`:""}>${on?"✓ Added":"Compare"}</button>`;};
 function renderShort(){
-  const cap=state.subCap, list=subShort(), nM=n=>n+" board model"+(n>1?"s":"");
+  const cap=state.subCap, list=subShort(), nM=n=>n+" model"+(n>1?"s":"");
   const maxIndex=Math.max(1,...MODELS.map(m=>val(m,"aaii")??0));
   refill($("#sbbudget"),SUB_CAPS.map(c=>`<button type="button" data-cap="${c}" data-k="cap-${c}" aria-pressed="${c===cap}">${capLab(c)}</button>`).join(""));
   $("#sbflat").setAttribute("aria-pressed",state.subFlat);
-  const win=cap===0?"Smartest free plan":cap===Infinity?"Smartest at any price":`Smartest for ${usd(cap)} a month or less`;
+
   refill($("#sbcards"),list.slice(0,3).map((p,i)=>{const b=planBest(p), F=planFam(p);
-    return `<div class="sb-card${i?"":" win"}"><span class="sb-lab">${i?"Next best, another product":win}</span>
+    return `<div class="sb-card${i?"":" win"}">
       <h3>${esc(planName(p))}<span class="prov">${esc(F.vendor)}${isFlat(p)?"":" · token-metered"}</span></h3>
       <div class="sb-price">${feeTxt(p)}<small>${p.usd?" a month":""}</small></div>
-      <div class="sb-top"><div><span>Top model</span><b>${esc(b.m.name)}</b><span>${b.r.e!=="one"?esc(EFF_NAME[b.r.e])+" effort":"&nbsp;"}</span></div>
+      <div class="sb-top"><div><b>${esc(b.m.name)}</b><span>${b.r.e!=="one"?esc(EFF_NAME[b.r.e])+" effort":"&nbsp;"}</span></div>
         <div class="sb-ix"><b>${b.r.aaii}</b><span>Index</span></div></div>
-      <div class="sb-meta">${nM(Object.keys(p.models).length)} · ${p.x!=null?esc(planUse(p)):"usage not published"}</div>
+      <span class="sb-meter${isFlat(p)?"":" met"}"><i style="width:${b.r.aaii/maxIndex*100}%"></i></span>
+      <div class="sb-meta">${nM(Object.keys(p.models).length)}${p.x!=null&&!(p.x===1&&F.xu.startsWith("×")&&famBase(p.fam)===p)?" · "+esc(planUse(p)):""}</div>
       <div class="sb-acts">${ownBtn(p)}${cmpBtn(p)}</div></div>`;}).join("")
     ||`<p class="empty" style="grid-column:1/-1">No ${state.subFlat?"flat-rate ":""}plan on the board fits this budget.</p>`);
-  const rest=list.slice(3), vis=state.subMore?rest:rest.slice(0,SUB_SHOW-3);
+  const rest=list.slice(3), vis=state.subMore?rest:[];
   refill($("#sbshort"),vis.map((p,i)=>{const b=planBest(p), F=planFam(p);
     return `<div class="sb-row"><span class="rk">${i+4}</span>
       <div class="nm"><b>${esc(F.l)}</b> ${esc(p.name)}<small>${esc(F.vendor)}${isFlat(p)?"":" · token-metered"}</small></div>
@@ -3308,12 +3706,7 @@ function renderShort(){
       <div class="sb-ixm"><span class="sb-meter${isFlat(p)?"":" met"}"><i style="width:${Math.min(100,b.r.aaii/maxIndex*100).toFixed(1)}%"></i></span><b>${b.r.aaii}</b></div>
       <div class="mdl">${esc(b.m.name)}${effTag(b.r)}<span style="color:var(--ink-3)">${Object.keys(p.models).length>1?" · +"+(Object.keys(p.models).length-1)+" more":""}</span></div>
       <div class="sb-acts">${ownBtn(p)}${cmpBtn(p)}</div></div>`;}).join("")
-    +(rest.length>vis.length?`<button type="button" class="sb-more-b" id="sbmore" data-k="more">Show ${rest.length-vis.length} more product${rest.length-vis.length>1?"s":""} in this budget</button>`:""));
-  const met=state.subFlat?PLANS.filter(p=>!isFlat(p)&&subFits(p,false)):[], shown=new Set(list.map(p=>p.fam));
-  const none=FAM_ORDER.filter(f=>!shown.has(f)&&(!state.subFlat||PLAN_FAMILIES[f].kind==="flat")&&PLANS.some(p=>p.fam===f&&planBest(p)));
-  const from=f=>PLANS.filter(p=>p.fam===f&&planBest(p)).sort((a,b)=>a.usd-b.usd)[0];
-  $("#sbout").innerHTML=[met.length?`${met.length} token-metered plan${met.length>1?"s":""} also fit${met.length>1?"":"s"}, reaching Index ${Math.max(...met.map(p=>planBest(p).r.aaii))}. <button type="button" data-k="showmet" id="sbshowmet">Include them</button>`:"",
-    none.length&&cap!==Infinity?`Nothing in this budget from ${none.map(f=>`${esc(PLAN_FAMILIES[f].l)} (from ${feeTxt(from(f))})`).join(", ")}.`:""].filter(Boolean).join("<br>");
+    +(rest.length?`<button type="button" class="sb-more-b" id="sbmore" data-k="more" aria-expanded="${state.subMore}">${state.subMore?"Show fewer":`Show ${rest.length} more product${rest.length>1?"s":""} within budget`}</button>`:""));
   renderTray();
 }
 function renderTray(){
@@ -3352,18 +3745,24 @@ function renderSheet(){
     ["Past the limit",p=>`<span class="gt">${esc(planFam(p).over)}</span>`],
     ["Source",p=>`<a href="${planFam(p).url}" target="_blank" rel="noopener">${esc(planFam(p).url.replace(/^https:\/\//,""))}</a>`]];
   const g=$("#sbgrid"), more=$(".gmore",g);
+  // Grid layout changes rebuild the disclosure. Restore by position, since plans may share a URL.
+  const controls=".gmore summary,.gmore a", focus=$$(controls,g).indexOf(document.activeElement);
   hideTip();
   if(innerWidth<=860||innerWidth<160+ps.length*240){
     const line=([k,f],i)=>`<div class="gk">${k}</div>`+ps.map(p=>`<div class="gp"><div class="gpn">${esc(planName(p))}${i===0?`<small>${meta(p)}</small>`:""}</div><div class="gpv">${f(p)}</div></div>`).join("");
     g.style.gridTemplateColumns="1fr"; g.classList.add("bya");
     g.innerHTML=rows.slice(0,7).map(line).join("")+`<details class="gmore"${more?.open?" open":""}><summary>Limits, overage and sources</summary>${rows.slice(7).map(row=>line(row)).join("")}</details>`;
   } else {
-    g.classList.remove("bya"); g.style.gridTemplateColumns=`minmax(96px,130px) repeat(${ps.length},minmax(200px,1fr))`;
+    const cols=`minmax(96px,130px) repeat(${ps.length},minmax(200px,1fr))`;
+    const gridRows=rs=>rs.map(([k,f])=>`<div class="gk">${k}</div>`+ps.map(p=>`<div>${f(p)}</div>`).join("")).join("");
+    g.classList.remove("bya"); g.style.gridTemplateColumns=cols;
     g.innerHTML=`<div></div>`+ps.map(p=>`<div class="gh">${esc(planName(p))}<small>${meta(p)}</small></div>`).join("")
-      +rows.map(([k,f])=>`<div class="gk">${k}</div>`+ps.map(p=>`<div>${f(p)}</div>`).join("")).join("");
+      +gridRows(rows.slice(0,7))
+      +`<details class="gmore"${more?.open?" open":""}><summary>Limits, overage and sources</summary><div class="sb-grid gmore-grid" style="grid-template-columns:${cols}">${gridRows(rows.slice(7))}</div></details>`;
   }
   sbSheet.width=innerWidth;
   wire(g);
+  if(focus>=0) $$(controls,g)[focus]?.focus();
 }
 const sbSheet={from:null, width:0, get open(){return !$("#sbsheet").hidden;},
   show(btn){ if(state.subCmp.size<2) return; this.from=btn||$("#sbgo"); renderSheet(); $("#sbsheet").hidden=false;
@@ -3371,21 +3770,22 @@ const sbSheet={from:null, width:0, get open(){return !$("#sbsheet").hidden;},
   hide(){ if(!this.open) return; $("#sbsheet").hidden=true; document.documentElement.classList.remove("sblock"); hideTip();
     if(this.from&&this.from.getClientRects().length) this.from.focus({preventScroll:true}); }};
 function openPicker(){ const b=$("#sbpickb"); $("#sbpickbox").hidden=false; b.setAttribute("aria-expanded","true");
-  $("#sb-mine").scrollIntoView({block:"start"}); scrollBy(0,-secOff()); }
+  b.focus({preventScroll:true}); scrollTo(0,0); }
+$("#sball").onclick=()=>{ const all=$("#sbd-all"); all.open=true; $("summary",all).focus({preventScroll:true}); all.scrollIntoView({block:"start"}); };
 $("#sbpickb").onclick=()=>{ const box=$("#sbpickbox"); box.hidden=!box.hidden; $("#sbpickb").setAttribute("aria-expanded",!box.hidden); };
 $("#sbflat").onclick=()=>{ state.subFlat=!state.subFlat; state.subMore=false; renderShort(); syncURL(); };
 $("#sbgo").onclick=e=>sbSheet.show(e.currentTarget);
 addEventListener("resize",()=>{ if(sbSheet.open&&innerWidth!==sbSheet.width) renderSheet(); });
-for(const [button,table] of [["#boardcols","#board"],["#plancols","#plantab"]]){
-  $(button).onclick=e=>{ const on=$(table).classList.toggle("full"); e.currentTarget.setAttribute("aria-pressed",on); e.currentTarget.textContent=on?"Show fewer columns":"Show every column"; };
-}
-$("#sbclr").onclick=()=>{ state.subCmp.clear(); renderShort(); };
+$("#boardcols").onclick=e=>{ const on=$("#board").classList.toggle("full"); e.currentTarget.setAttribute("aria-pressed",on); render(); };
+$("#plancols").onclick=e=>{ const on=$("#plantab").classList.toggle("full"); e.currentTarget.setAttribute("aria-pressed",on); e.currentTarget.textContent=on?"Show fewer columns":"Show every column"; };
+$("#sbclr").onclick=()=>{ state.subCmp.clear(); renderShort(); renderPlanTable(); };
 $("#sbclose").onclick=()=>sbSheet.hide();
 $("#sbsheet").onclick=e=>{ if(e.target.id==="sbsheet") sbSheet.hide(); };
 document.addEventListener("keydown",e=>{ if(!sbSheet.open) return;
   if(e.key==="Escape"){ e.preventDefault(); sbSheet.hide(); return; }
   if(e.key!=="Tab") return;
-  const box=$(".sb-sheetin"), fs=$$('a[href],button:not([disabled]),summary,[tabindex]:not([tabindex="-1"])',box).filter(x=>x.getClientRects().length);
+  const box=$(".sb-sheetin"), fs=$$('a[href],button:not([disabled]),summary,[tabindex]:not([tabindex="-1"])',box)
+    .filter(x=>x.getClientRects().length&&(x.matches("summary")||!x.closest("details:not([open])")));
   if(!fs.length) return;
   const a=fs[0], z=fs[fs.length-1], at=document.activeElement;
   if(!box.contains(at)){ e.preventDefault(); (e.shiftKey?z:a).focus(); }
@@ -3394,24 +3794,42 @@ document.addEventListener("keydown",e=>{ if(!sbSheet.open) return;
 $("#p-subs").addEventListener("click",e=>{ const t=e.target.closest("button"); if(!t||!$("#p-subs").contains(t)) return;
   if(t.dataset.cap!=null){ state.subCap=+t.dataset.cap; state.subMore=false; renderShort(); syncURL(); }
   else if(t.dataset.own){ planToggle(t.dataset.own); }
-  else if(t.dataset.sbcmp){ const id=t.dataset.sbcmp; state.subCmp.has(id)?state.subCmp.delete(id):state.subCmp.size<SUB_CMP_MAX&&state.subCmp.add(id); renderShort(); }
-  else if(t.id==="sbmore"){ const n=$$("#sbshort .sb-row").length; state.subMore=true; renderShort();
-    $$("#sbshort .sb-row")[n]?.querySelector("button").focus(); }
-  else if(t.id==="sbshowmet"){ state.subFlat=false; state.subMore=false; renderShort(); $("#sbflat").focus(); syncURL(); } });
+  else if(t.dataset.sbcmp){ const id=t.dataset.sbcmp; state.subCmp.has(id)?state.subCmp.delete(id):state.subCmp.size<SUB_CMP_MAX&&state.subCmp.add(id); renderShort(); renderPlanTable(); }
+  else if(t.id==="sbmore"){ state.subMore=!state.subMore; renderShort();
+    if(state.subMore) $("#sbshort .sb-row button")?.focus(); else $("#sbmore").scrollIntoView({block:"nearest"}); }
+});
 [["sbd-ladder",()=>renderLadder()],["sbd-use",()=>renderUse()],["sbd-tier",()=>renderTier()]].forEach(([id,f])=>
   $("#"+id).addEventListener("toggle",e=>{ if(e.target.open) f(); }));
 function renderSubs(){ renderShort(); renderMine(); renderLadder(); renderUse(); renderTier(); renderPlanTable(); }
 $("#sbplan").onchange=e=>{ state.subPlan=e.target.value; renderUse(); syncURL(); };
 $("#sbx").onchange=e=>{ state.subX=e.target.value; renderUse(); syncURL(); };
 
-const curTab=()=>$('.tab[aria-selected="true"]').dataset.p;
+const curTab=()=>document.documentElement.dataset.tab||"board";
 function setTab(p){
   hideTip();
+  if(p!=="src") state.prevTab=p;
   document.documentElement.dataset.tab=p;
-  $$(".tab").forEach(x=>{ const on=x.dataset.p===p; x.setAttribute("aria-selected",on); x.tabIndex=on?0:-1; });
+  const prev=state.prevTab||"board";
+  $$(".tab").forEach(x=>{ x.setAttribute("aria-selected",x.dataset.p===p); x.tabIndex=x.dataset.p===prev?0:-1; });
   $$(".panel").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));
+  if(p==="src"){
+    $("#foot-src").setAttribute("aria-current","page");
+    $("#src-back").textContent=`← Back to ${$("#t-"+prev).textContent}`;
+  }else $("#foot-src").removeAttribute("aria-current");
   stickyOffsets();
 }
+function openSources(trigger){
+  cmpSheet.hide(); sbSheet.hide();
+  if(curTab()!=="src"){ state.srcReturn=trigger; state.srcScrollY=scrollY; }
+  setTab("src"); render(); syncURL(); scrollTo(0,0);
+  if(trigger===$("#snapshot")){ $("#changes").open=true; $("#changes summary").focus({preventScroll:true}); }
+  else $("#src-h").focus({preventScroll:true});
+}
+$("#src-back").onclick=()=>{
+  const prev=state.prevTab||"board", ret=state.srcReturn;
+  setTab(prev); render(); syncURL(); scrollTo(0,state.srcScrollY||0);
+  (ret?.getClientRects().length?ret:$("#t-"+prev)).focus({preventScroll:true});
+};
 $(".tabs").addEventListener("keydown",e=>{
   const ts=$$(".tab"), i=ts.indexOf(document.activeElement); if(i<0) return;
   const j={ArrowRight:(i+1)%ts.length,ArrowLeft:(i-1+ts.length)%ts.length,Home:0,End:ts.length-1}[e.key];
@@ -3422,30 +3840,32 @@ $$(".tab").forEach(t=>t.onclick=()=>{ cmpSheet.hide(); sbSheet.hide(); setTab(t.
   const y=$("#p-"+t.dataset.p).getBoundingClientRect().top+scrollY-secOff()+12; if(scrollY>y) scrollTo({top:Math.max(0,y)});
   secTrack(true); syncURL(); });
 
+function syncChartSelect(id){
+  const sel=$("#chartselect");
+  for(const opt of sel.options){
+    const lens=$("#ch-"+opt.value).dataset.lens;
+    opt.hidden=opt.disabled=!!lens&&lens!==state.lens;
+  }
+  $$("optgroup",sel).forEach(g=>g.hidden=!$("option:not([disabled])",g));
+  sel.value=id;
+}
 function chartInit(){
   const panel=$("#p-quad"), work=document.createElement("div"); work.className="chartwork";
   work.innerHTML='<div class="chartstage" id="chartstage"></div><aside class="chartaside" aria-label="Chart models"><div class="asidehead"><h3 id="modelheading">Models in view</h3><p id="modelhelp"></p></div><ul class="viewmodels" id="viewmodels"></ul></aside>';
-  $("#jump").after(work);
+  $("#chartmissing").after(work);
   $$(".card[id^='ch-']",panel).forEach(c=>{ $("#chartstage").append(c);
-    const description=$(".cardhead .sub",c); if(description){ const d=document.createElement("details"); d.className="chartabout"; d.innerHTML='<summary>How to read this chart</summary>'; d.append(description); c.append(d); }
+    const notes=$$(".cardhead .sub, .cmpctx, .frontlist",c);
+    if(notes.length){ const d=document.createElement("details"); d.className="chartabout"; d.innerHTML='<summary>Chart details</summary>'; d.append(...notes); c.append(d); }
   });
   $$(".grid2",panel).forEach(g=>g.remove());
   const aside=$(".chartaside"); aside.append($("#effnote"),$("#effpicked"),$("#cmp"));
   $("#modelhelp").before($(".cmpreset"));
   $$(".cmpmove").forEach(b=>b.remove());
-  $$(".legend",panel).forEach(l=>{ const frontier=!!$(".lk",l); l.innerHTML='<span>Provider colours · model shades</span>'+(frontier?'<span><i class="lk"></i>Pareto frontier</span>':''); });
+  $$(".legend",panel).forEach(l=>{const frontier=$(".lk",l)?.parentElement; if(frontier) l.replaceChildren(frontier); else l.remove();});
   const ctxKey=document.createElement("div"); ctxKey.className="legend";
-  ctxKey.innerHTML='<span>Individual bars: provider colours</span><span><i style="background:var(--accent)"></i>Grouped: proprietary</span><span><i style="background:var(--open)"></i>Grouped: open weights</span>';
+  ctxKey.innerHTML='<span><i style="background:var(--accent)"></i>Grouped: proprietary</span><span><i style="background:var(--open)"></i>Grouped: open weights</span>';
   $("#ch-ctx .cardhead").append(ctxKey);
-  const nav=$("#jump"); nav.setAttribute("role","tablist"); nav.setAttribute("aria-label","Choose a chart");
-  $$("a",nav).forEach(a=>{ const id=a.hash.slice(1), c=document.getElementById(id);
-    a.id="chart-tab-"+id.slice(3); a.setAttribute("role","tab"); a.setAttribute("aria-controls",id);
-    c.setAttribute("role","tabpanel"); c.setAttribute("aria-labelledby",a.id); c.tabIndex=0;
-  });
-  nav.onkeydown=e=>{ const tabs=$$("a",nav).filter(a=>a.getClientRects().length), i=tabs.indexOf(document.activeElement); if(i<0) return;
-    if(e.key===" "||e.key==="Enter"){ e.preventDefault(); tabs[i].click(); return; }
-    const k={ArrowRight:(i+1)%tabs.length,ArrowLeft:(i-1+tabs.length)%tabs.length,Home:0,End:tabs.length-1}[e.key];
-    if(k==null) return; e.preventDefault(); tabs[k].click(); tabs[k].focus({preventScroll:true}); tabs[k].scrollIntoView({block:"nearest",inline:"nearest"}); };
+  $("#chartselect").onchange=e=>{secGo(e.target.value); syncURL();};
   const status=document.createElement("p"); status.id="exportstatus"; status.className="exportstatus"; status.setAttribute("role","status"); status.hidden=true;
   $(".charttools").after(status);
   $("#download-chart").onclick=async()=>{ const b=$("#download-chart"); b.disabled=true; status.hidden=false; status.textContent="Preparing PNG…";
@@ -3455,21 +3875,29 @@ function chartInit(){
     }catch(e){ status.textContent="PNG could not be downloaded. Please try again."; console.error("Chart export:",e); }
     finally{b.disabled=false;} };
 }
+function chartOmissions(plotted){
+  const el=$("#chartmissing"), names=new Set(plotted.map(m=>m.name)), missing=[...compared].filter(n=>!names.has(n));
+  el.hidden=!missing.length;
+  el.textContent=missing.length?`Not plotted: ${missing.length<=3?missing.join(", "):missing.length+" selected models"}`:"";
+}
 function chartLayout(rows){
   let id=state.sec||"index", c=document.getElementById("ch-"+id);
   if(!c||(c.dataset.lens&&c.dataset.lens!==state.lens)){ id="index"; state.sec=null; }
   $$("#chartstage > .card").forEach(c=>c.hidden=c.id!=="ch-"+id);
-  $$("#jump a").forEach(a=>{const on=a.hash==="#ch-"+id; a.setAttribute("aria-selected",on); a.tabIndex=on?0:-1;});
+  syncChartSelect(id);
   const effort=["effcost","efflat"].includes(id);
   ["#cmp","#effpicked","#effnote",".cmpreset"].forEach(s=>$(s).hidden=!effort);
   $("#viewmodels").hidden=effort;
   $("#modelheading").textContent=effort?"Compare models":"Models in view";
-  $("#modelhelp").textContent=effort?"Pick models here. These two effort charts share your selection; page filters do not apply.":"The filters above control this chart. Colour identifies the provider; each model has its own shade.";
+  $("#modelhelp").textContent="";
   const keys={index:"aaii",effort:"aaii",efflevel:"aaii",price:$("#xaxis").value,speedq:"speed",speed:"speed",ttft:"ttft",blend:"price",ctx:"ctx",ppp:"price"};
   let models=rows.filter(m=>id==="effort"?(EFFORT[m.name]||[]).length>1:id==="efflevel"?effRows(m).some(r=>r.e===state.effLv):id==="price"?val(m,$("#xaxis").value)>0&&val(m,$("#yaxis").value)!=null:id==="speedq"?val(m,"speed")>0&&val(m,"aaii")!=null:id==="ppp"?val(m,"price")!=null&&val(m,"aaii")!=null:val(m,keys[id])!=null&&(id==="index"||val(m,keys[id])>0));
   if(id==="ppp") models.sort((a,b)=>val(a,"price")/val(a,"aaii")-val(b,"price")/val(b,"aaii")||a.name.localeCompare(b.name)).splice(22);
   models.sort((a,b)=>a.prov.localeCompare(b.prov)||a.name.localeCompare(b.name));
-  $("#viewmodels").innerHTML=models.map(m=>`<li><i style="background:${modelColor(m)}"></i><span>${esc(m.name)}<small>${esc(m.prov)} · ${m.open?"Open weights":"Proprietary"}</small></span></li>`).join("")||'<li>No models match the filters.</li>';
+  if(!effort&&!id.startsWith("task")) chartOmissions(models);
+  $("#shown").textContent=effort?state.effSel.size:models.length; $("#shownunit").textContent=effort?"picked":"shown";
+  const keyed=compared.size||id==="price"||id==="speedq";
+  $("#viewmodels").innerHTML=models.map(m=>`<li>${keyed?`<i style="background:${modelColor(m)}"></i>`:""}<span>${esc(m.name)}<small>${esc(m.prov)} · ${m.open?"Open weights":"Proprietary"}</small></span></li>`).join("")||'<li>No measured models for this chart.</li>';
   $("#exportstatus").hidden=true;
 }
 async function chartPNG(){
@@ -3487,10 +3915,11 @@ async function chartPNG(){
     if(line) push(); y+=5;
   };
   add($("h2",card).textContent,{size:21,bold:true});
+  add($("#chartmissing").textContent,{size:12});
   add($(".chartabout .sub",card)?.textContent||"",{size:12});
   const swatch=e=>{const dot=$("i",e); if(!dot) return null; const s=getComputedStyle(dot); return {color:s.backgroundColor,stroke:s.borderTopColor,border:parseFloat(s.borderTopWidth)||0,size:Math.min(16,parseFloat(s.width)||9),circle:parseFloat(s.borderTopLeftRadius)>0,line:dot.classList.contains("lk")};};
   $$(".legend > span,.effkey > span",card).forEach(e=>add(e.textContent,{size:12,swatch:swatch(e)}));
-  $$(".cmpctx",card).forEach(e=>{if(e.getClientRects().length) add(e.textContent,{size:11});});
+  $$(".cmpctx",card).forEach(e=>{if(!e.hidden) add(e.textContent,{size:11});});
   $$(".axisgroups select,select[id$='-effort'],#efflvsel [aria-pressed='true']",card).forEach(e=>add(e.tagName==="SELECT"?e.selectedOptions[0].textContent:e.textContent,{size:12,bold:true}));
   let image=null, imageY=y, imageH=0;
   if(source){
@@ -3538,6 +3967,12 @@ function secTrack(force){
 function syncURL(){
   const q=[], c=state.cmp, t=curTab();
   if(t!=="board") q.push("tab="+TABQ[t]);
+  if(compared.size||state.noEffort) q.push("models="+[...compared].map(slug).join(","));
+  if(metrics.join()!==defaultMetrics.join()) q.push("metrics="+metrics.join());
+  if($("#comparelimit").value!=="5") q.push("top="+$("#comparelimit").value);
+  for(const key of ["x","y"]){const el=$("#"+key+"axis"); if(el.selectedIndex>0) q.push(key+"="+encodeURIComponent(el.value));}
+  if(state.taskEffort!=="all") q.push("setting="+encodeURIComponent(state.taskEffort));
+  if(state.effLv!=="high") q.push("level="+state.effLv);
   if(state.lens==="api"||state.lensPin) q.push("lens="+state.lens);
   if(state.mine.size||state.plansPin) q.push("plans="+PLANS.filter(p=>state.mine.has(p.id)).map(p=>p.id).join(","));
   if(state.onlyMine) q.push("mine=1");
@@ -3545,7 +3980,6 @@ function syncURL(){
     if(state.subPlan) q.push("plan="+state.subPlan); if(state.subX==="ttft") q.push("against=wait"); }
   if(t==="quad"){
     if(state.sec) q.push("chart="+state.sec);
-    if(state.effSel&&[...state.effSel].join("|")!==effPreset("default").join("|")) q.push("models="+[...state.effSel].map(slug).join(","));
     const h=EFF_ORDER.filter(e=>c.hideEff.has(e)); if(h.length) q.push("hide="+h.join(","));
     if(c.linear) q.push("scale=linear"); if(c.pareto) q.push("pareto=1"); if(!c.labels) q.push("labels=0");
   }
@@ -3584,7 +4018,14 @@ function urlApply(){
   let names=null;
   if(p.has("models")){ const by=new Map(MODELS.map(m=>[slug(m.name),m.name])), ids=p.get("models").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);
     names=[...new Set(ids.map(s=>by.get(s)).filter(Boolean))]; if(ids.length&&!names.length) names=null; }
-  effInit(names||(tab==="quad"?effPreset("default"):null));
+  for(const [id,key] of [["xaxis","x"],["yaxis","y"],["comparelimit","top"]]){
+    const el=$("#"+id); if([...el.options].some(o=>o.value===p.get(key))) el.value=p.get(key);
+  }
+  const allowed=metricKeys("api");
+  (p.get("metrics")||"").split(",").slice(0,metrics.length).forEach((k,i)=>{if(allowed.includes(k)) metrics[i]=k;});
+  state.taskEffort=AA_TASK_SNAPSHOT.rows.some(r=>aaTaskEffort(r)===p.get("setting"))?p.get("setting"):"all";
+  if(EFF_ORDER.includes(p.get("level"))) state.effLv=p.get("level");
+  effInit(names);
   (p.get("hide")||"").split(",").forEach(e=>EFF_ORDER.includes(e)&&c.hideEff.add(e));
   if(p.get("scale")==="linear") c.linear=true;
   if(on(p.get("pareto"))) c.pareto=true;
@@ -3592,14 +4033,15 @@ function urlApply(){
   if(state.sec) try{history.scrollRestoration="manual";}catch(e){}
 }
 function urlLand(){
+  const legacySource=curTab()==="src"&&location.hash==="#caveats-h";
   const land=()=>{ if(secPin&&state.sec&&curTab()==="quad"&&!cmpSheet.open) secGo(state.sec); };
   if(state.sec){ secPin=true; land(); requestAnimationFrame(()=>requestAnimationFrame(land)); } else secY=scrollY;
   syncURL();
   document.fonts&&document.fonts.ready&&document.fonts.ready.then(land,land);
   if(document.readyState!=="complete") addEventListener("load",land);
   let raf=0; addEventListener("scroll",()=>{ if(!raf) raf=requestAnimationFrame(()=>{raf=0; secTrack();}); },{passive:true});
-  $$("#jump a").forEach(a=>a.onclick=e=>{ const id=a.getAttribute("href").slice(4); if(!secOK(id)) return;
-    e.preventDefault(); secGo(id); syncURL(); });
+  if(legacySource) location.replace("#src-h");
+  if(curTab()==="src"&&/^#(src-h|srclist-h|planlist-h)$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   addEventListener("hashchange",()=>{ const id=location.hash.slice(4); if(!/^#ch-/.test(location.hash)||!secOK(id)) return;
     const entering=curTab()!=="quad";
     if(entering) setTab("quad");
@@ -3607,12 +4049,11 @@ function urlLand(){
     else if(entering) render();
     secGo(id); syncURL(); });
 }
-$("#xaxis").onchange=$("#yaxis").onchange=()=>renderCharts(filtered());
+$("#xaxis").onchange=$("#yaxis").onchange=()=>{renderCharts(filtered()); syncURL();};
 let lastW=innerWidth, widthTimer;
 addEventListener("resize",()=>{ if(innerWidth===lastW) return; lastW=innerWidth; clearTimeout(widthTimer); widthTimer=setTimeout(()=>{
   if(["quad","subs","bench"].includes(curTab())){ const pin=secPin&&state.sec; render(); pin?secGo(state.sec):(secY=scrollY); } },150); });
-$("#foot-src").onclick=e=>{e.preventDefault(); const tab=$('.tab[data-p="src"]'); tab.click(); scrollTo(0,0);
-  tab.focus({preventScroll:true}); tab.scrollIntoView({block:"nearest",inline:"nearest"}); };
+$("#foot-src").onclick=e=>{e.preventDefault(); openSources(e.currentTarget);};
 
 
 function listPrice(m){
@@ -3666,7 +4107,7 @@ function fitPicks(){
 function renderChanges(){
   const T={add:"Added",rescale:"Rescaled",data:"Data",move:"Moved",feature:"Feature"};
   const c=CHANGELOG[0];
-  $("#changes").innerHTML=`<summary><b>What changed</b> · ${c.d} — ${c.items.length} updates. Open for the full history.</summary>`+
+  $("#changes").innerHTML=`<summary><b>Change history</b> · ${c.d}</summary><p class="sub">${esc(ASOF_NOTE)}</p>`+
     CHANGELOG.map(e=>`<div class="chg"><h3>${e.d}</h3><ul>${e.items.map(([t,x])=>`<li><span class="ctag ${t}">${T[t]}</span><span>${esc(x)}</span></li>`).join("")}</ul></div>`).join("");
 }
 
@@ -3696,28 +4137,32 @@ function renderArchNote(){
   el.innerHTML=(on
     ?`${shownArch<n?`Showing ${shownArch} of ${n}`:`Showing ${n}`} archived models: older or lower-ranked models no listed plan includes. <button type="button" class="linkbtn" id="archbtn">Hide archived models</button>`
     :hArch?`${nm(hArch)} in archived models. <button type="button" class="linkbtn" id="archbtn">Show archived models</button>`
-    :`Archived models (${n}): below the top 30 on the Index and the top 10 open-weights models, included in no listed plan, and released more than 30 days before the snapshot date. <button type="button" class="linkbtn" id="archbtn">Show archived models</button>`)+legBtn;
+    :`<button type="button" class="linkbtn" id="archbtn">Show archived models (${n})</button>`)+legBtn;
   const show=(t,id)=>{ state.tiers.has(t)?state.tiers.delete(t):state.tiers.add(t);
     buildChips($("#tierchips"),TIERS,state.tiers); render(); const b=$("#"+id)||$("#archbtn"); if(b) b.focus({preventScroll:true}); };
   $("#archbtn").onclick=()=>show("archive","archbtn");
   if(hLeg) $("#legbtn").onclick=()=>show("legacy","archbtn");
 }
 function railCount(){
-  const n=(["frontier","challenger"].every(t=>state.tiers.has(t))&&state.tiers.size===2?0:1)+(state.weights.size<2?1:0)+(state.prov?1:0)+(state.onlyMine?1:0)+(state.lens==="api"?1:0);
+  const n=(["frontier","challenger"].every(t=>state.tiers.has(t))&&state.tiers.size===2?0:1)+(state.weights.size<2?1:0)+(state.prov?1:0)+(state.onlyMine?1:0);
   $("#railtog").textContent=n?`Filters · ${n}`:"Filters";
 }
 function render(){
   railCount();
+  $(".rail").classList.toggle("pinned",scoped());
+  $("#pickscope").hidden=!scoped();
+  $("#editset").textContent=`Edit · ${compared.size} selected`;
+  $("#shownunit").textContent="shown";
   const rows=filtered();
   $("#shown").textContent=rows.length;
-  const active=$('.tab[aria-selected="true"]').dataset.p;
+  const active=curTab();
   if(active==="board"){ renderBoard(rows); renderArchNote(); }
   if(active==="subs") renderSubs();
   if(active==="quad") renderCharts(rows);
   if(active==="bench") renderBench(rows);
 }
 $("#asof").textContent=ASOF;
-$("#asofnote").textContent=ASOF_NOTE;
+$("#snapshot").onclick=e=>openSources(e.currentTarget);
 $("#nmodels").textContent=MODELS.length;
 $("#nbench").textContent=Object.keys(BENCH).filter(k=>!isArch(k)).length+" active (+"+Object.keys(BENCH).filter(isArch).length+" archived)";
 chartInit();
@@ -3736,15 +4181,14 @@ function stickyOffsets(){
   $$(".tablewrap").forEach(w=>w.clientWidth?w.style.setProperty("--wrapW",w.clientWidth+"px"):w.style.removeProperty("--wrapW"));
   tabs.classList.toggle("more",tabs.scrollWidth-tabs.clientWidth-tabs.scrollLeft>2);
   fitPicks();
-  const note=$("#asofnote"), tog=$("#asoftog"), open=note.classList.contains("full");
-  tog.hidden=!(matchMedia("(max-width:700px)").matches&&(open||note.scrollHeight>note.clientHeight+1));
+
 }
 addEventListener("resize",stickyOffsets);
 if(window.ResizeObserver) new ResizeObserver(()=>stickyOffsets()).observe($(".top")), new ResizeObserver(()=>stickyOffsets()).observe($(".rail")),
   $$(".tablewrap").forEach(w=>new ResizeObserver(()=>stickyOffsets()).observe(w));
 stickyOffsets();
 $(".tabs").addEventListener("scroll",()=>{ const t=$(".tabs"); t.classList.toggle("more",t.scrollWidth-t.clientWidth-t.scrollLeft>2); },{passive:true});
-$("#asoftog").onclick=e=>{ const on=$("#asofnote").classList.toggle("full"); e.currentTarget.setAttribute("aria-expanded",on); e.currentTarget.textContent=on?"Less":"More"; stickyOffsets(); };
+
 { const w=$("#p-board .tablewrap"); w.addEventListener("scroll",()=>w.classList.toggle("xl",w.scrollLeft>2),{passive:true}); }
 $("#railtog").onclick=()=>{ const r=$(".rail"), on=!r.classList.contains("open"); r.classList.toggle("open",on); $("#railtog").setAttribute("aria-expanded",on); };
 urlLand();
