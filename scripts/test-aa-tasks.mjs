@@ -41,7 +41,8 @@ try {
   assert.equal(await page.locator("#aatask-table tbody tr").count(), source.rows.length);
 
   for (const [id, field] of [["tasktokens", "intelligenceIndexOutputTokensPerTask"], ["tasktime", "intelligenceIndexTimePerTask"], ["tasktotal", "intelligenceIndexCost"]]) {
-    await page.click(`#chart-tab-${id}`);
+    await page.selectOption("#chartselect", id);
+    assert(await page.isVisible(`#ch-${id}`));
     assert.equal(await page.locator(`#c-${id} svg`).count(), 1);
     assert.equal(await page.evaluate(id => secOK(id), id), true);
     const positive = r => field === "intelligenceIndexCost" ? r[field]?.total > 0 : field === "intelligenceIndexOutputTokensPerTask" ? r[field]?.output > 0 : r[field] > 0;
@@ -57,7 +58,9 @@ try {
     assert.equal(astraRows.length, id === "tasktime" ? 5 : 6, `${id} expected Astra count`);
     for (const ar of astraRows) assert(measured.some(([rid]) => rid === ar.id), `${id} missing ${ar.slug}`);
     const missing = source.rows.filter(r => r[field] == null).length, zeros = source.rows.filter(r => r[field] != null && !positive(r)).length;
-    assert((await page.locator(`#${id}-count`).textContent()).includes(`${missing} missing, ${zeros} zero-valued`));
+    assert.equal(expected + missing + zeros, source.rows.length);
+    assert.equal(await page.locator(`#${id}-count`).textContent(),
+      `${expected} of ${source.rows.length} settings${missing ? ` · ${missing} missing` : ""}${zeros ? ` · ${zeros} zero (log scale)` : ""}`);
     stats.push(`${id}: ${expected} exact source pairs`);
     for (const eff of ["high", "persistent"]) {
       await page.selectOption(`#${id}-effort`, eff);
@@ -135,7 +138,7 @@ try {
 
   await page.goto(base + "?tab=charts&chart=tasktotal");
   assert(await page.locator("#ch-tasktotal").isVisible(), "total-cost deep link did not select API lens");
-  await page.click("#chart-tab-tasktime");
+  await page.selectOption("#chartselect", "tasktime");
   for (const theme of ["dark", "light"]) {
     await page.click(`.themesw button[data-t="${theme}"]`);
     if (process.env.AA_SCREENSHOTS) {
@@ -147,7 +150,7 @@ try {
   await page.goto(base + "?tab=charts&chart=tasktokens");
   assert(await page.locator("#ch-tasktokens").isVisible());
   for (const id of ["tasktokens", "tasktime"]) {
-    await page.click(`#chart-tab-${id}`);
+    await page.selectOption("#chartselect", id);
     const box = await page.locator(`#c-${id} svg`).boundingBox();
     assert(box.width > 200 && box.x + box.width <= 391, `${id} overflows phone`);
   }
