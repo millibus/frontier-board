@@ -4,9 +4,11 @@
 
 On **13 Dec 2026 UTC**, both the public Artificial Analysis models page (`https://artificialanalysis.ai/models`) and the intelligence methodology page (`https://artificialanalysis.ai/methodology/intelligence-benchmarking`) confirm **Intelligence Index v5.0.2** (incorporating Terminal-Bench 4.1 and FrontierCode-AA 2.0).[1][3]
 
-The entire Frontier Board now uses this single **13 Dec 2026 UTC v5.0.2** snapshot across default Board ranking, Index column, picks, effort charts, price-per-point, subscription reachability, and the three task-metric charts (`ch-tasktokens`, `ch-tasktime`, `ch-tasktotal`). Superseded v5.0.1 scores and task costs are archived separately in `BENCH.aaii501` (alongside `BENCH.aaii4` for v4.3.2) and never serve as fallbacks in current rankings, effort charts, prices-per-point, or subscriptions.
+The entire Frontier Board uses this single **13 Dec 2026 UTC v5.0.2** snapshot across default Board ranking, Index column, picks, effort charts, price-per-point, subscription reachability, and the task charts (`ch-tasktokens`, `ch-tasktime`, `ch-taskcost`, `ch-tasktotal`). Superseded v5.0.1 scores and task costs are archived separately in `BENCH.aaii501` (alongside `BENCH.aaii4` for v4.3.2) and never serve as fallbacks in current rankings, effort charts, prices-per-point, or subscriptions.
 
-The three task-metric charts still read directly from `AA_TASK_SNAPSHOT` (the wider public AA catalog of **186 exact source variants** after removing the owner-excluded `GPT-6 Luna (Non-reasoning)` row) with their own effort filter, keeping nulls and zeros verbatim and remaining independent of board filters or mutations.
+Task charts read `AA_TASK_SNAPSHOT` directly (**186 exact source variants** after removing the owner-excluded `GPT-6 Luna (Non-reasoning)` row). Picks and filters narrow the catalog by cited AA release; the effort selector narrows the settings within each release. Plot values never come from rounded board values.
+
+Bars show individual settings or min–max ranges by release, ranked by maximum. Dots on a range mark published settings, not interpolated values. The optional Pareto line joins scatter points where a higher resource value improves on every lower value's Index score. Exact values are available below each chart.
 
 The source data was observed at `2026-12-13T05:56:13.630299+00:00` (12 December in America/Los_Angeles). This is an observation timestamp, **not** the date AA ran each evaluation.
 
@@ -29,7 +31,7 @@ For a refresh, export `allPageModels` from the normal, loaded public page, retai
 | Total Index cost (USD) | 166 | 20 | 4 | 162 |
 | Weighted cost/task (USD) | 166 | 20 | 4 | 162 |
 
-Four published total costs are zero (`Command A+`, `K2 Horizon 375B A23B`, `MiniCPM5-15B-A2.5B`, `North Mini Code`). They are retained verbatim in the data/table, but cannot be plotted on a logarithmic horizontal axis. Each chart states the missing and zero-valued counts. No epsilon or nonzero substitute is invented.
+Four published total costs are zero (`Command A+`, `K2 Horizon 375B A23B`, `MiniCPM5-15B-A2.5B`, `North Mini Code`). Bars, linear plots and exact tables retain reported zeros. Log plots exclude them and report the count. Missing values never become zeros.
 
 ## Units, methodology and limits
 
