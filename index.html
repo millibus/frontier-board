@@ -3152,7 +3152,7 @@ const AA_TASK_CHARTS=[
   {id:"tasktokens",get:r=>r.intelligenceIndexOutputTokensPerTask?.output,title:"AA output tokens per Index task",format:v=>plain(Math.round(v))},
   {id:"tasktime",get:r=>r.intelligenceIndexTimePerTask==null?null:r.intelligenceIndexTimePerTask/60,title:"Minutes per Index task (AA inference estimate)",format:v=>v.toFixed(1)+" min"},
   {id:"taskcost",get:r=>r.intelligenceIndexCostPerTask?.cost.total,title:"USD per weighted Index task",format:v=>v===0?"$0":"$"+(+v.toPrecision(4))},
-  {id:"tasktotal",get:r=>r.intelligenceIndexCost?.total,title:"USD to run AA's Index evaluation workload",format:money}
+  {id:"tasktotal",get:r=>r.intelligenceIndexCost?.total,title:"USD to run AA's Index evaluation workload",format:v=>v===0?"$0":money(v)}
 ];
 // Resolve releases by the cited AA permalink, not a fuzzy match on display names.
 const aaReleases=new Map(AA_TASK_SNAPSHOT.rows.flatMap(r=>[[r.slug,r.release.slug],[r.release.slug,r.release.slug]]));
@@ -4018,7 +4018,7 @@ async function chartPNG(){
   $$(".effnums li,.effmore > span,.effmore button,.efffrontlist,.frontlist",card).forEach(e=>add(e.textContent,{size:12,swatch:swatch(e)}));
   if($(".zero-price",card)) add($(".zero-price",card).textContent,{size:12});
   add(`Frontier Board · Snapshot ${ASOF} · ${state.lens==="api"?"API prices":"Monthly plans"}`,{size:11});
-  const H=Math.ceil(y+pad), scale=Math.min(2,16000/H); canvas.width=Math.ceil(W*scale); canvas.height=Math.ceil(H*scale); ctx.scale(scale,scale); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  const H=Math.ceil(y+pad), scale=Math.min(2,16000/H); canvas.width=Math.ceil(W*scale); canvas.height=Math.min(H*2,16000); ctx.scale(scale,scale); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
   if(image) ctx.drawImage(image,pad,imageY,max,imageH);
   lines.forEach(l=>{ctx.font=l.font; ctx.fillStyle=l.color; ctx.fillText(l.text,l.x,l.y); const s=l.swatch;
     if(s){ctx.fillStyle=s.color; ctx.strokeStyle=s.stroke; ctx.lineWidth=s.border||1;
