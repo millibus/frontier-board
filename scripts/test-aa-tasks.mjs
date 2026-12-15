@@ -40,24 +40,31 @@ try {
   await page.goto(base + "?tab=charts&lens=api&chart=tasktokens");
   assert.equal(await page.locator("#aatask-table tbody tr").count(), source.rows.length);
 
-  for (const [id, field] of [["tasktokens", "intelligenceIndexOutputTokensPerTask"], ["tasktime", "intelligenceIndexTimePerTask"], ["tasktotal", "intelligenceIndexCost"]]) {
+  const metrics = {
+    tasktokens: r => r.intelligenceIndexOutputTokensPerTask?.output,
+    tasktime: r => r.intelligenceIndexTimePerTask == null ? null : r.intelligenceIndexTimePerTask / 60,
+    taskcost: r => r.intelligenceIndexCostPerTask?.cost.total,
+    tasktotal: r => r.intelligenceIndexCost?.total
+  };
+  for (const [id, valueOf] of Object.entries(metrics)) {
+    assert.equal(await page.locator(`#chartselect option[value=${id}]`).count(), 1, id);
     await page.selectOption("#chartselect", id);
     assert(await page.isVisible(`#ch-${id}`));
     assert.equal(await page.locator(`#c-${id} svg`).count(), 1);
     assert.equal(await page.evaluate(id => secOK(id), id), true);
-    const positive = r => field === "intelligenceIndexCost" ? r[field]?.total > 0 : field === "intelligenceIndexOutputTokensPerTask" ? r[field]?.output > 0 : r[field] > 0;
+    const positive = r => valueOf(r) > 0;
     const expected = source.rows.filter(positive).length;
     assert.equal(await page.evaluate(id => aaTaskRows(id).length, id), expected);
     const measured = await page.evaluate(id => aaTaskRows(id).map(r => [r.id, r.intelligenceIndex, AA_TASK_CHARTS.find(c => c.id === id).get(r)]), id);
     for (const [rid, index, value] of measured) {
       const r = source.rows.find(r => r.id === rid);
       assert.equal(index, r.intelligenceIndex);
-      assert.equal(value, id === "tasktokens" ? r[field].output : id === "tasktime" ? r[field] / 60 : r[field].total);
+      assert.equal(value, valueOf(r));
     }
     const astraRows = source.rows.filter(r => r.release.slug === "gpt-6-3-astra" && positive(r));
     assert.equal(astraRows.length, id === "tasktime" ? 5 : 6, `${id} expected Astra count`);
     for (const ar of astraRows) assert(measured.some(([rid]) => rid === ar.id), `${id} missing ${ar.slug}`);
-    const missing = source.rows.filter(r => r[field] == null).length, zeros = source.rows.filter(r => r[field] != null && !positive(r)).length;
+    const missing = source.rows.filter(r => valueOf(r) == null).length, zeros = source.rows.filter(r => valueOf(r) === 0).length;
     assert.equal(expected + missing + zeros, source.rows.length);
     assert.equal(await page.locator(`#${id}-count`).textContent(),
       `${expected} of ${source.rows.length} settings${missing ? ` · ${missing} missing` : ""}${zeros ? ` · ${zeros} zero (log scale)` : ""}`);
@@ -69,10 +76,21 @@ try {
       if (n > 0) assert.equal(await page.locator("#viewmodels li").count(), n);
     }
     await page.selectOption(`#${id}-effort`, "all");
+    await page.click("#taskbars");
+    const groups = new Map();
+    for (const row of source.rows.filter(r => valueOf(r) != null)) {
+      const key = row.release.slug;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(valueOf(row));
+    }
+    const ranges = await page.locator(`#c-${id} .taskrow`).evaluateAll(rows => rows.map(r => [r.dataset.release, +r.dataset.low, +r.dataset.high]));
+    assert.deepEqual(ranges, [...groups].map(([k, xs]) => [k, Math.min(...xs), Math.max(...xs)]).sort((a, b) => b[2] - a[2]));
+    assert.equal(await page.locator(`#ch-${id} #aatask-table tbody tr`).count(), source.rows.length);
+    await page.click("#taskscatter");
   }
 
   const expectedPairs = id => source.rows.flatMap(r => {
-    const x = id === "tasktime" ? (r.intelligenceIndexTimePerTask == null ? null : r.intelligenceIndexTimePerTask / 60) : id === "tasktokens" ? r.intelligenceIndexOutputTokensPerTask?.output : r.intelligenceIndexCost?.total;
+    const x = metrics[id](r);
     return x > 0 ? [[r.id, x, r.intelligenceIndex]] : [];
   });
   const rendered = id => page.evaluate(id => {
@@ -133,9 +151,30 @@ try {
       Object.values(EFFORT).flat().forEach(r => { r[1] = 9999; r[2] = 9999; });
       Object.values(PRICES).forEach(p => { p.in = 9999; p.out = 9999; });
     });
-    for (const id of ["tasktokens", "tasktime", "tasktotal"]) assert.deepEqual(await rendered(id), expectedPairs(id), `${id} plotted points differ from source (board mutated: ${mutate})`);
+    for (const id of Object.keys(metrics)) assert.deepEqual(await rendered(id), expectedPairs(id), `${id} plotted points differ from source (board mutated: ${mutate})`);
   }
 
+  await page.goto(base + "?tab=charts&chart=taskcost");
+  await page.selectOption("#chartselect", "effcost");
+  await page.click('[data-cmp="reset-view"]');
+  await page.selectOption("#chartselect", "taskcost");
+  await page.click("#tasklinear");
+  assert.equal(await page.getAttribute("#tasklinear", "aria-pressed"), "true");
+  await page.click("#taskpareto");
+  await page.click("#tasklabels");
+  await page.reload();
+  assert(await page.isVisible("#ch-taskcost .frontline"));
+  assert.equal(await page.locator("#ch-taskcost .ptlab").count(), 0);
+  const costs = source.rows.map(metrics.taskcost).filter(Number.isFinite).sort((a,b) => a-b);
+  assert.deepEqual((await rendered("taskcost")).map(r => r[1]).sort((a,b) => a-b), costs);
+  await page.click("#taskbars");
+  await page.click("#taskgroup");
+  await page.click("#taskasc");
+  await page.reload();
+  assert.deepEqual(await page.locator("#c-taskcost .taskrow").evaluateAll(rows => rows.map(r => +r.dataset.high)), costs);
+  await page.selectOption("#taskcost-effort", "persistent");
+  await page.selectOption("#chartselect", "tasktime");
+  assert.equal(await page.locator("#c-tasktime .taskrow").count(), source.rows.filter(r => r.effort?.slug === "persistent" && metrics.tasktime(r) != null).length);
   await page.goto(base + "?tab=charts&chart=tasktotal");
   assert(await page.locator("#ch-tasktotal").isVisible(), "total-cost deep link did not select API lens");
   await page.selectOption("#chartselect", "tasktime");
@@ -154,6 +193,15 @@ try {
     const box = await page.locator(`#c-${id} svg`).boundingBox();
     assert(box.width > 200 && box.x + box.width <= 391, `${id} overflows phone`);
   }
+  await page.selectOption("#chartselect", "tasktokens");
+  await page.click("#taskbars");
+  await page.click("#taskgroup");
+  const exportSize = await page.evaluate(async () => {
+    const png = await chartPNG();
+    const bitmap = await createImageBitmap(png.blob);
+    return [bitmap.width, bitmap.height];
+  });
+  assert(exportSize[0] >= 600 && exportSize[1] > 5000 && exportSize[1] <= 16000, "full phone bars PNG");
   assert.deepEqual(problems, []);
   console.log(stats.join(" · "));
   console.log("AA browser: unified v5.0.2 board, Astra/plan reachability, effort filters, source parity, missing measures, legacy v5.0.1 isolation, deep links, themes and phone layout passed");

@@ -5,7 +5,7 @@ Frontier Board — single-page LLM board built around subscriptions: what each m
 ## Views
 
 - **Overview** — sort the rankings, switch pricing and check models to compare across searches.
-- **Compare** — choose a chart. Explicit picks follow you across charts and into Benchmarks. Clear the selection to use the filters again. The effort charts start with a preset and the task charts start with the full AA snapshot. A selection or an active filter narrows both.
+- **Compare** — picks follow you across charts and into Benchmarks. Clear them to use filters. Effort charts start with a preset; task charts start with the full AA snapshot. In **Task workload**, switch between scatterplots and bars, group settings by model or rank them individually. Choose API pricing for weighted cost per task and total evaluation cost.
 - **Subscriptions** — find the highest measured Index per product within a budget, or compare up to four tiers from All plans.
 - **Benchmarks** — explore the heatmap or switch to individual rankings. Sources and change history remain accessible outside the primary navigation.
 

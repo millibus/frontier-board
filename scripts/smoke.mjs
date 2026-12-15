@@ -81,8 +81,8 @@ try {
     }, id);
     if (!active) problems.push(`${key} did not activate and focus the ${id} tab`);
   }
-  const EXPECTED_CHARTS = ["index", "effort", "effcost", "efflat", "efflevel", "price", "speedq", "speed", "ttft", "blend", "ctx", "ppp", "tasktokens", "tasktime", "tasktotal"];
-  const API_CHARTS = ["price", "blend", "ppp", "tasktotal"];
+  const EXPECTED_CHARTS = ["index", "effort", "effcost", "efflat", "efflevel", "price", "speedq", "speed", "ttft", "blend", "ctx", "ppp", "tasktokens", "tasktime", "taskcost", "tasktotal"];
+  const API_CHARTS = ["price", "blend", "ppp", "taskcost", "tasktotal"];
   let missingChartSelectLogged = false;
   const selectChart = async (p, id) => {
     const sel = p.locator("#chartselect");
@@ -515,8 +515,8 @@ try {
       if (!page.url().includes("chart=ppp")) bad("selecting Price of a point did not put chart=ppp in the URL");
     } else await selectChart(page, "ppp");
     const afterLens = await page.evaluate(() => { document.querySelector('#lens [data-v="sub"]').click(); return location.search; });
-    if (/chart=(price|blend|ppp|tasktotal)/.test(afterLens)) bad(`switching to the subscription lens left an API-only chart in the URL: ${afterLens}`);
-    for (const c of ["#ch-price", "#ch-blend", "#ch-ppp", "#ch-tasktotal"]) if (await page.locator(c).isVisible()) bad(`${c} is shown under the subscription lens`);
+    if (API_CHARTS.includes(new URL(afterLens, page.url()).searchParams.get("chart"))) bad(`switching to the subscription lens left an API-only chart in the URL: ${afterLens}`);
+    for (const c of API_CHARTS.map(id => `#ch-${id}`)) if (await page.locator(c).isVisible()) bad(`${c} is shown under the subscription lens`);
     if (await page.locator("#chartselect").count()) {
       const apiLocked = await page.evaluate(apiIds => {
         const opts = [...document.querySelectorAll("#chartselect option")];
