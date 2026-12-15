@@ -757,6 +757,14 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 .chartwork{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;align-items:start}
 .chartstage{min-width:0}.chartstage > .card{margin:0;padding:20px 22px;box-shadow:none;min-height:360px}
 .chartstage .cardhead{margin-bottom:18px}.chartstage .cardhead .sub{max-width:76ch}
+#tasktools,#tasktools .options{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#tasktools .chip,#tasktools .seg,#tasktools select{border-radius:7px;border-color:var(--line);min-height:32px}
+#tasktools select{min-width:0;cursor:pointer;font-size:13px}
+#tasktools .seg button:focus-visible{outline-offset:-3px}
+#tasktools + .sub{margin:10px 0;max-width:none}
+.taskbars{max-height:62vh;overflow-y:auto;margin-bottom:14px}
+.taskrow:hover .barlab{fill:var(--accent-ink);text-decoration:underline}
+@media(max-width:700px){#tasktools,#tasktools .options{gap:6px}#tasktools select,#tasktools .chip{min-height:38px}#tasktools .chip,#tasktools .seg button{padding-inline:8px;font-size:12px}}
 .chartabout{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-2)}
 .chartabout summary{cursor:pointer;font-weight:500}.chartabout .sub{max-width:85ch;margin:10px 0 0}
 .chartaside{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:16px;min-width:0;position:sticky;top:calc(var(--topH,96px) + var(--railH,52px) + 12px);max-height:calc(100dvh - var(--topH,96px) - var(--railH,52px) - 24px);overflow:auto}
@@ -933,7 +941,7 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
           <option value="price">Intelligence vs price</option><option value="blend">Blended price</option><option value="ppp">Price of a point</option>
         </optgroup>
         <optgroup label="Task workload">
-          <option value="tasktokens">Tokens per task</option><option value="tasktime">Time per task</option><option value="tasktotal">Total Index cost</option>
+          <option value="tasktokens">Tokens per task</option><option value="tasktime">Time per task</option><option value="taskcost">Cost per task</option><option value="tasktotal">Total Index cost</option>
         </optgroup>
       </select>
       <button type="button" class="chip" id="download-chart">Download PNG</button>
@@ -1058,26 +1066,47 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
     </div>
 
     <div class="card" id="ch-tasktokens">
-      <div class="cardhead"><div><h2>Intelligence vs output tokens per task · AA v5.0.2</h2>
-        <p class="sub">Each dot pairs a published AA setting with its own Index score. Output includes reasoning and answer tokens, not input tokens. Filter by model or effort to narrow the full snapshot.</p>
+      <div class="cardhead"><div><h2>Output tokens per task</h2>
+        <p class="sub">AA output includes reasoning and answer tokens, not input tokens. Each setting uses its own Index score.</p>
         <p class="sub">Sources: <a href="https://artificialanalysis.ai/models" target="_blank" rel="noopener">AA models</a> and <a href="https://artificialanalysis.ai/methodology/intelligence-benchmarking" target="_blank" rel="noopener">AA intelligence methodology</a>. Both now confirm Intelligence Index v5.0.2 (Terminal-Bench 4.1 and FrontierCode-AA 2.0). Exact source variants and nulls remain intact.</p></div></div>
       <div class="legend"><span><i style="background:var(--accent)"></i>Proprietary</span><span><i style="background:var(--open)"></i>Open weights</span></div>
-      <label>Published effort <select id="tasktokens-effort" aria-label="Output tokens chart effort"></select></label>
+      <div id="tasktools">
+        <div class="seg" role="group" aria-label="Task chart type"><button type="button" id="taskscatter">Scatter</button><button type="button" id="taskbars">Bars</button></div>
+        <select id="tasktokens-effort" aria-label="Output tokens chart effort"></select>
+        <select id="tasktime-effort" aria-label="Time per task chart effort" hidden></select>
+        <select id="taskcost-effort" aria-label="Cost per task chart effort" hidden></select>
+        <select id="tasktotal-effort" aria-label="Total Index cost chart effort" hidden></select>
+        <div class="options" id="taskaxes">
+          <div class="seg" role="group" aria-label="Horizontal scale"><button type="button" id="tasklog">Log</button><button type="button" id="tasklinear">Linear</button></div>
+          <button type="button" class="chip" id="taskpareto" title="Highlight the highest Index reached as resource use increases">Pareto</button>
+          <button type="button" class="chip" id="tasklabels">Labels</button>
+        </div>
+        <div class="options" id="taskorder" hidden>
+          <button type="button" class="chip" id="taskgroup" title="Show the range of published settings for each model">Group by model</button>
+          <button type="button" class="chip" id="taskasc"></button>
+        </div>
+      </div>
       <p class="sub" id="tasktokens-count"></p><div id="c-tasktokens"></div>
       <details><summary>Exact values · matching settings</summary><div class="tablewrap" id="aatask-table"></div></details>
     </div>
     <div class="card" id="ch-tasktime">
-      <div class="cardhead"><div><h2>Intelligence vs time per task · AA v5.0.2</h2>
+      <div class="cardhead"><div><h2>Time per task · AA estimate</h2>
         <p class="sub">Same 13 Dec 2026 UTC AA v5.0.2 catalog snapshot and exact effort identity. Minutes per Intelligence Index task, published by AA as output tokens divided by end-to-end output speed at its own endpoint or the median across providers. This is AA's inference-time estimate, not a measured agent task's wall-clock duration, and not time to the first answer token. No time is reconstructed from the board's rounded speed or price figures. <a href="https://artificialanalysis.ai/models" target="_blank" rel="noopener">AA source snapshot</a>, 13 Dec 2026 UTC.</p></div></div>
       <div class="legend"><span><i style="background:var(--accent)"></i>Proprietary</span><span><i style="background:var(--open)"></i>Open weights</span></div>
-      <label>Published effort <select id="tasktime-effort" aria-label="Time per task chart effort"></select></label>
+
       <p class="sub" id="tasktime-count"></p><div id="c-tasktime"></div>
     </div>
+    <div class="card" id="ch-taskcost" data-lens="api">
+      <div class="cardhead"><div><h2>Cost per task · USD</h2>
+        <p class="sub">Weighted cost per Intelligence Index task at each published setting, not the cost of a full evaluation. A reported zero does not confirm free access. <a href="https://artificialanalysis.ai/models" target="_blank" rel="noopener">AA v5.0.2</a>, 13 Dec 2026 UTC.</p></div></div>
+
+      <p class="sub" id="taskcost-count"></p><div id="c-taskcost"></div>
+    </div>
     <div class="card" id="ch-tasktotal" data-lens="api">
-      <div class="cardhead"><div><h2>Intelligence vs total Index cost · AA v5.0.2</h2>
-        <p class="sub">AA-published USD total to run its Intelligence Index evaluation workload for this exact variant, including input/cache and output costs. This is the source's <code>intelligenceIndexCost.total</code>, not dollars per task and not an arbitrary token budget. Task counts, repeats and coverage can vary; the source publishes no per-row task count here. It is not an equal-workload production quote. Missing totals are omitted, never derived from rounded prices or weighted cost per task. The exact-value table in the <a href="#ch-tasktokens">output tokens chart</a> also lists AA's weighted cost per task separately. <a href="https://artificialanalysis.ai/models" target="_blank" rel="noopener">AA source snapshot</a>, 13 Dec 2026 UTC.</p></div></div>
+      <div class="cardhead"><div><h2>Total Index cost · USD</h2>
+        <p class="sub">Cost of the full AA evaluation run, including input, cache and output. Task counts and repeats can vary. This is not a production quote or a per-task price. <a href="https://artificialanalysis.ai/models" target="_blank" rel="noopener">AA v5.0.2</a>, 13 Dec 2026 UTC.</p></div></div>
       <div class="legend"><span><i style="background:var(--accent)"></i>Proprietary</span><span><i style="background:var(--open)"></i>Open weights</span></div>
-      <label>Published effort <select id="tasktotal-effort" aria-label="Total Index cost chart effort"></select></label>
+
       <p class="sub" id="tasktotal-count"></p><div id="c-tasktotal"></div>
     </div>
 
@@ -1116,8 +1145,8 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 
 <script>
 
-const ASOF = "13 Dec 2026";
-const ASOF_NOTE = "13 Dec 2026 UTC · Added shared comparisons, a benchmark heatmap and compact navigation. Pinned Qwen4 35B A3B to the Board. Closed out non-AA freshness gaps alongside the unified Artificial Analysis Intelligence Index v5.0.2 cohort: added Gemini 4 Neon to verified ARC Prize (plus GPT-5.6 Terra, GPT-5.6 Luna, Gemini 3.1 Pro and Llama 4 Maverick dataset corrections), refreshed 26 exact-permaslug OpenRouter τ²-bench Airline rows from the 13 Dec UTC export (newest run 20 Nov), added missed Vals AI Terminal-Bench Science aliases (Qwen3.8 Max, Gemini 3.1 Pro), reconciled 10 Arena WebDev scores and 11 stale vote/date notes to the 10 Dec HF snapshot, and updated re-read vendor plans (Copilot, Step Plan including in-stock Max and peak billing, Ollama Cloud, Alibaba Token Plan and Z.ai annual prices/source-page notes; PLAN_ASOF 13 Dec 2026).";
+const ASOF = "15 Dec 2026";
+const ASOF_NOTE = "15 Dec 2026 UTC · Task comparison controls only. Data last refreshed 13 Dec 2026 UTC.";
 
 const BENCH = {
   frontiercode2:{l:"FrontierCode 2.0",s:"FrontierCode 2.0",g:"coding",f:"pct",hi:1,src:"Vendor comparison tables",url:"https://www.anthropic.com/claude-fable-and-mythos-5-2",asof:"18 Nov 2026",d:"Maintainer-acceptance coding evaluation, version 2.0, with figures from launch tables published by Anthropic, OpenAI and Google DeepMind. Fable 5.2/5.1 use xhigh effort, Gemini 4 Carbon uses medium, and Gemini 4 Neon uses high. Not comparable to the original FrontierCode column.",warn:"Vendor-reported launch results; use each row’s effort and benchmark-version notes. Not an independent evaluation."},
@@ -1915,6 +1944,7 @@ const PLANS = [
 ];
 
 const CHANGELOG = [
+{d:"15 Dec 2026",items:[["feature","Compare cost per task, time, output tokens and total Index cost as model ranges, individual settings or scatterplots with an optional Pareto line."]]},
 {d:"13 Dec 2026",items:[
   ["feature","Overview, Compare and Benchmarks share model picks. Added a benchmark heatmap, a grouped chart selector and saved comparison links. Context groups use exact token counts. Sources remain available in the footer."],
   ["feature","Clarified budget rankings, added direct tier comparisons from All plans and removed the caveats section from the interface."],
@@ -2494,7 +2524,7 @@ function niceTicks(a,b,n=5){
   return out;
 }
 function pickTicks(t,X,f){
-  const rank=v=>{const m=+(v/Math.pow(10,Math.floor(Math.log10(v)+1e-9))).toFixed(2); return {1:0,5:1,2:2,3:3}[m]??4;};
+  const rank=v=>{if(v===0) return -1; const m=+(v/Math.pow(10,Math.floor(Math.log10(v)+1e-9))).toFixed(2); return {1:0,5:1,2:2,3:3}[m]??4;};
   const need=(a,b)=>(String(f(a)).length+String(f(b)).length)/2*6.4+8, kept=[];
   [...t].sort((a,b)=>rank(a)-rank(b)).forEach(v=>{
     const lo=kept.filter(k=>k<v).pop(), hi=kept.find(k=>k>v);
@@ -2559,12 +2589,13 @@ function scatterSvg(pts,o){
   const W=fitW(o.host,980), nar=W<600, H=nar?Math.round(W*1.15):o.H||560, mr=nar?14:96, mt=22, mb=58, ih=H-mt-mb,
         ml=Math.max(nar?46:62, 34+Math.max(...pts.map(p=>String(o.yfmt(p.y)).length))*6.4), iw=W-ml-mr;
   const xs=pts.map(p=>p.x), ys=pts.map(p=>p.y), lx=Math.log10, gh=(o.ghost||[]).flatMap(g=>g.rows), ax=xs.concat(gh.map(r=>r.speed)), ay=ys.concat(gh.map(r=>r.aaii));
-  const x0=lx(Math.min(...ax))-0.12, x1=lx(Math.max(...ax))+0.12;
+  const x0=o.linear?0:lx(Math.min(...ax))-0.12, x1=o.linear?(Math.max(...ax)*1.05||1):lx(Math.max(...ax))+0.12;
   const yp=(Math.max(...ay)-Math.min(...ay))*0.09||1, y0=Math.min(...ay)-yp, y1=Math.max(...ay)+yp;
-  const X=v=>ml+(lx(v)-x0)/(x1-x0)*iw, Y=v=>mt+ih-(v-y0)/(y1-y0)*ih;
+  const X=v=>ml+((o.linear?v:lx(v))-x0)/(x1-x0)*iw, Y=v=>mt+ih-(v-y0)/(y1-y0)*ih;
   const med=a=>{const q=[...a].sort((p,r)=>p-r),n=q.length;return n%2?q[(n-1)/2]:(q[n/2-1]+q[n/2])/2;};
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria)}">`;
-  pickTicks(logTicks(x0,x1),X,o.xfmt).forEach(v=>{s+=`<text class="axlab" x="${X(v).toFixed(1)}" y="${mt+ih+18}" text-anchor="middle">${o.xfmt(v)}</text>`;});
+  const ticks=o.linear?niceTicks(x0,x1,4):logTicks(x0,x1);
+  pickTicks(ticks,X,o.xfmt).forEach(v=>{s+=`<text class="axlab" x="${X(v).toFixed(1)}" y="${mt+ih+18}" text-anchor="middle">${o.xfmt(v)}</text>`;});
   // Narrow comparisons can have fractional tick steps. Never round adjacent ticks to the same label.
   niceTicks(y0,y1).forEach(v=>{const label=String(o.yfmt(v)).replace(/^-?\d+(?:\.\d+)?/,String(v));
     s+=`<line class="gridline" x1="${ml}" y1="${Y(v).toFixed(1)}" x2="${ml+iw}" y2="${Y(v).toFixed(1)}"/><text class="axlab" x="${ml-10}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end">${label}</text>`;});
@@ -2574,7 +2605,7 @@ function scatterSvg(pts,o){
     s+=`<line class="quadline" x1="${X(mx).toFixed(1)}" y1="${mt}" x2="${X(mx).toFixed(1)}" y2="${mt+ih}"/><line class="quadline" x1="${ml}" y1="${Y(my).toFixed(1)}" x2="${ml+iw}" y2="${Y(my).toFixed(1)}"/>`
       +"<!--Q0--><!--Q1--><!--Q2--><!--Q3-->";
   }
-  s+=`<text class="axtitle" x="${ml+iw/2}" y="${H-12}" text-anchor="middle"${nar?' style="font-size:9.5px"':""}>${nar?o.shortX||o.xtitle:o.xtitle}${nar?" (log)":" — log scale"}</text><text class="axtitle" transform="translate(15,${mt+ih/2}) rotate(-90)" text-anchor="middle">${o.ytitle}</text>`;
+  s+=`<text class="axtitle" x="${ml+iw/2}" y="${H-12}" text-anchor="middle"${nar?' style="font-size:9.5px"':""}>${nar?o.shortX||o.xtitle:o.xtitle}${o.linear?"":nar?" (log)":" — log scale"}</text><text class="axtitle" transform="translate(15,${mt+ih/2}) rotate(-90)" text-anchor="middle">${o.ytitle}</text>`;
   const front=o.front?new Set(paretoFront(o.frontOf?pts.filter(o.frontOf):pts,o.front)):new Set();
   (o.paths||[]).forEach(q=>{ if(q.pts.length>1) s+=`<polyline class="pathline" stroke="${q.stroke}" points="${q.pts.map(a=>X(a.x).toFixed(1)+","+Y(a.y).toFixed(1)).join(" ")}"/>`; });
   (o.ghost||[]).forEach(({m,rows})=>{
@@ -2600,7 +2631,7 @@ function scatterSvg(pts,o){
     +((o.ownRing?m.ring:m.multi)?`<circle class="ring" cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="${(m.r+3.5).toFixed(1)}"/>`:"");});
   const qw=t=>t.length*(nar?7:8.2)+4, qb=o.quad?[{x0:ml+8,x1:ml+8+qw(o.quad[0]),y0:mt+4,y1:mt+20},{x0:ml+iw-8-qw(o.quad[1]),x1:ml+iw-8,y0:mt+4,y1:mt+20},
     {x0:ml+8,x1:ml+8+qw(o.quad[2]),y0:mt+ih-20,y1:mt+ih-4},{x0:ml+iw-8-qw(o.quad[3]),x1:ml+iw-8,y0:mt+ih-20,y1:mt+ih-4}]:[];
-  const labels=placeLabels([...marks].sort((a,b)=>b.front-a.front||b.raw.y-a.raw.y),{x0:ml,x1:W-4,y0:nar?mt-8:mt,y1:mt+ih},nar?10:o.maxLab||24,
+  const labels=placeLabels([...marks].sort((a,b)=>b.front-a.front||b.raw.y-a.raw.y),{x0:ml,x1:W-4,y0:nar?mt-8:mt,y1:mt+ih},o.labels===false?0:nar?10:o.maxLab||24,
     m=>nar&&m.label.includes(" & ")?m.raw.label:m.label,lineBoxes,qb,nar);
   if(o.quad){ const q=nar?' style="font-size:9px;opacity:.6"':"", at=[[ml+8,mt+16,""],[ml+iw-8,mt+16,' text-anchor="end"'],[ml+8,mt+ih-8,""],[ml+iw-8,mt+ih-8,' text-anchor="end"']];
     qb.forEach((b,i)=>{s=s.replace(`<!--Q${i}-->`,labels.covers(b)?"":`<text class="qlab"${q} x="${at[i][0]}" y="${at[i][1]}"${at[i][2]}>${o.quad[i]}</text>`);}); }
@@ -2821,7 +2852,7 @@ function cmpResetModels(){
   compared.clear(); boardPicksChanged(); keepView(render);
 }
 function cmpResetView(){
-  state.cmp={linear:false,pareto:false,labels:true,hideEff:new Set()};
+  Object.assign(state.cmp,{linear:false,pareto:false,labels:true,hideEff:new Set()});
   keepView(renderEffLines); syncURL();
 }
 function refill(host,html){ const a=document.activeElement, k=a&&host.contains(a)?a.dataset.k:null; host.innerHTML=html;
@@ -3120,7 +3151,8 @@ const aaTaskEffort=r=>r.effort?.slug||(/Non-reasoning/i.test(r.suffix||r.name)?"
 const AA_TASK_CHARTS=[
   {id:"tasktokens",get:r=>r.intelligenceIndexOutputTokensPerTask?.output,title:"AA output tokens per Index task",format:v=>plain(Math.round(v))},
   {id:"tasktime",get:r=>r.intelligenceIndexTimePerTask==null?null:r.intelligenceIndexTimePerTask/60,title:"Minutes per Index task (AA inference estimate)",format:v=>v.toFixed(1)+" min"},
-  {id:"tasktotal",get:r=>r.intelligenceIndexCost?.total,title:"USD to run AA's Index evaluation workload",format:money}
+  {id:"taskcost",get:r=>r.intelligenceIndexCostPerTask?.cost.total,title:"USD per weighted Index task",format:v=>v===0?"$0":"$"+(+v.toPrecision(4))},
+  {id:"tasktotal",get:r=>r.intelligenceIndexCost?.total,title:"USD to run AA's Index evaluation workload",format:v=>v===0?"$0":money(v)}
 ];
 // Resolve releases by the cited AA permalink, not a fuzzy match on display names.
 const aaReleases=new Map(AA_TASK_SNAPSHOT.rows.flatMap(r=>[[r.slug,r.release.slug],[r.release.slug,r.release.slug]]));
@@ -3130,9 +3162,9 @@ function aaScope(){
   const releases=new Set(filtered().map(m=>aaReleaseFor.get(m)).filter(Boolean));
   return AA_TASK_SNAPSHOT.rows.filter(r=>releases.has(r.release.slug));
 }
-function aaTaskRows(id,effort="all",source=aaScope()){
+function aaTaskRows(id,effort="all",source=aaScope(),includeZero=false){
   const c=AA_TASK_CHARTS.find(c=>c.id===id);
-  return source.filter(r=>(effort==="all"||aaTaskEffort(r)===effort)&&r.intelligenceIndex!=null&&Number.isFinite(c.get(r))&&c.get(r)>0);
+  return source.filter(r=>(effort==="all"||aaTaskEffort(r)===effort)&&r.intelligenceIndex!=null&&Number.isFinite(c.get(r))&&(c.get(r)>0||includeZero&&c.get(r)===0));
 }
 const aaTaskModels=[...new Map(AA_TASK_SNAPSHOT.rows.map(r=>[r.release.slug,{name:r.release.name,prov:r.creator?.name||"Unknown",open:r.isOpenWeights}])).entries()];
 const aaTaskModel=new Map(aaTaskModels), aaRoster=[...aaTaskModel.values()];
@@ -3144,6 +3176,43 @@ function aaTaskSidebar(rows){
   $("#shown").textContent=rows.length; $("#shownunit").textContent="settings";
   $("#viewmodels").innerHTML=rows.map(r=>{const m=aaTaskModel.get(r.release.slug);return `<li><i style="background:${rosterColor(m,aaRoster)}"></i><span>${esc(r.name)}<small>${esc(m.prov)} · ${m.open?"Open weights":"Proprietary"}</small></span></li>`;}).join("")||"<li>No plotted variants at this setting.</li>";
 }
+// The scatter controls share the effort charts' scale, labels and frontier preferences.
+const taskView={bars:false,group:true,asc:false};
+for(const [id,target,key,value] of [["bars",taskView,"bars",true],["scatter",taskView,"bars",false],["group",taskView,"group"],["asc",taskView,"asc"],
+  ["linear",state.cmp,"linear",true],["log",state.cmp,"linear",false],["pareto",state.cmp,"pareto"],["labels",state.cmp,"labels"]]){
+  $("#task"+id).onclick=()=>{target[key]=value??!target[key]; renderAATasks(); syncURL();};
+}
+// Only embedded AA data enters the SVG. Escape all names, setting labels and tooltip HTML.
+function taskBarSvg(rows,c,host){
+  const {group,asc}=taskView, groups=new Map();
+  for(const r of rows){
+    const key=group?r.release.slug:r.id;
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(r);
+  }
+  const bars=[...groups.values()].map(rs=>{
+    rs.sort((a,b)=>c.get(a)-c.get(b));
+    const r=rs[0], low=c.get(r), high=c.get(rs.at(-1)), name=group?r.release.name:r.shortName||r.name;
+    const label=low===high?c.format(high):`${c.format(low)} – ${c.format(high)}`;
+    const tip=`<b>${esc(r.release.name)}</b>`+rs.map(s=>`<span class="tl"><span>${esc(s.suffix||s.effort?.label||"Setting not specified")}</span><span>${esc(c.format(c.get(s)))} · ${s.intelligenceIndex.toFixed(1)} Index</span></span>`).join("");
+    return {rs,low,high,name,label,tip,release:r.release.slug,fill:rosterColor(aaTaskModel.get(r.release.slug),aaRoster)};
+  }).sort((a,b)=>asc?a.high-b.high:b.high-a.high);
+  const W=fitW(host,980), narrow=W<620, row=narrow?40:32, H=bars.length*row, max=Math.max(...bars.map(b=>b.high))||1;
+  const start=narrow?4:204, end=narrow?W-4:W-178, x=v=>start+(end-start)*v/max;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)} by ${group?"model, minimum to maximum":"setting"}">`;
+  bars.forEach(({rs,low,high,name,label,tip,release,fill},i)=>{
+    const y=i*row, cy=y+(narrow?29:16), ty=y+(narrow?15:20), nameW=narrow?W-label.length*7.5-22:start-14;
+    s+=`<g class="taskrow" data-release="${esc(release)}" data-low="${low}" data-high="${high}" data-tip="${esc(tip)}">`
+      +`<rect width="${W}" y="${y}" height="${row}" fill="transparent"/><text x="4" y="${ty}" class="barlab">${esc(fitName(name,nameW))}</text>`
+      +`<text x="${W-4}" y="${ty}" text-anchor="end" class="barval">${esc(label)}</text>`
+      +`<rect x="${start}" y="${cy-4}" width="${end-start}" height="8" rx="4" fill="var(--surface-2)"/>`
+      +`<rect x="${start}" y="${cy-4}" width="${x(high)-start}" height="8" rx="4" fill="${fill}" opacity="${low===high?1:.25}"/>`;
+    if(low!==high) s+=`<rect x="${x(low)}" y="${cy-4}" width="${x(high)-x(low)}" height="8" rx="4" fill="${fill}"/>`
+      +rs.map(r=>`<circle cx="${x(c.get(r))}" cy="${cy}" r="3.5" fill="${fill}" stroke="var(--surface)"/>`).join("");
+    s+="</g>";
+  });
+  return s+"</svg>";
+}
 function renderAATasks(){
   const source=AA_TASK_SNAPSHOT, number=v=>v==null?"—":String(v);
   for(const c of AA_TASK_CHARTS){
@@ -3151,21 +3220,34 @@ function renderAATasks(){
     const select=$("#"+c.id+"-effort"), host=$("#c-"+c.id);
     if(!select.options.length){
       const efforts=[...new Set(source.rows.map(aaTaskEffort))];
-      select.innerHTML='<option value="all">All published settings</option>'+efforts.map(e=>`<option value="${esc(e)}">${esc(e==="unspecified"?"Not specified by AA":e)}</option>`).join("");
+      select.innerHTML='<option value="all">All efforts</option>'+efforts.map(e=>`<option value="${esc(e)}">${esc(e==="unspecified"?"Not specified":e)}</option>`).join("");
       select.onchange=()=>{state.taskEffort=select.value; renderAATasks(); syncURL();};
     }
     select.value=state.taskEffort;
-    const scope=aaScope(), rows=aaTaskRows(c.id,select.value,scope), candidates=scope.filter(r=>select.value==="all"||aaTaskEffort(r)===select.value), n=candidates.length,
+    const {bars,group,asc}=taskView, {linear,labels,pareto}=state.cmp, count=$("#"+c.id+"-count"), tools=$("#tasktools");
+    if(count.previousElementSibling!==tools){count.before(tools); host.after($("#aatask-table").closest("details"));}
+    const order=[group,asc,select.value].join(":");
+    if(host.dataset.order!==order){host.scrollTop=0; host.dataset.order=order;}
+    $$("select",tools).forEach(el=>el.hidden=el!==select);
+    $("#taskaxes").hidden=bars; $("#taskorder").hidden=!bars;
+    for(const [id,v] of Object.entries({bars,scatter:!bars,linear,log:!linear,labels,pareto,group})) $("#task"+id).setAttribute("aria-pressed",v);
+    $("#taskasc").textContent=asc?"↑ Low first":"↓ High first";
+    const scope=aaScope(), rows=aaTaskRows(c.id,select.value,scope,bars||linear), candidates=scope.filter(r=>select.value==="all"||aaTaskEffort(r)===select.value), n=candidates.length,
       missing=candidates.filter(r=>c.get(r)==null).length, zero=candidates.filter(r=>c.get(r)===0).length;
-    $("#"+c.id+"-count").textContent=`${rows.length} of ${n} settings${missing?` · ${missing} missing`:""}${zero?` · ${zero} zero (log scale)`:""}`;
+    count.textContent=`${rows.length} of ${n} settings${missing?` · ${missing} missing`:""}${zero?` · ${zero} zero${bars||linear?"":" (log scale)"}`:""}${bars&&group?" · Min–max, sorted by max":""}`;
     aaTaskSidebar(rows);
-    const pts=rows.map(r=>({sourceId:r.id,x:c.get(r),y:r.intelligenceIndex,label:r.shortName||r.name,fill:rosterColor(aaTaskModel.get(r.release.slug),aaRoster),
+    host.classList.toggle("taskbars",bars);
+    if(!rows.length) host.innerHTML='<p class="empty">No measured settings to plot for this selection.</p>';
+    else if(bars) host.innerHTML=taskBarSvg(rows,c,host);
+    else {
+      const pts=rows.map(r=>({sourceId:r.id,x:c.get(r),y:r.intelligenceIndex,label:r.shortName||r.name,fill:rosterColor(aaTaskModel.get(r.release.slug),aaRoster),
       tip:`<b>${esc(r.name)}</b><span class="tl">AA v${source.indexVersion} · ${esc(r.slug)}</span><span class="tl">${esc(r.suffix||r.effort?.label||"Setting not specified by AA")}</span>`
         +`<span class="tl">Index: ${r.intelligenceIndex.toFixed(2)}</span><span class="tl">${esc(c.title)}: ${esc(c.format(c.get(r)))}</span>`}));
-    host.innerHTML=pts.length?scatterSvg(pts,{host,aria:`${c.title} versus AA v${source.indexVersion} intelligence at the exact published setting`,xfmt:c.format,yfmt:v=>String(Math.round(v)),xtitle:c.title,ytitle:`AA Intelligence Index v${source.indexVersion}`,maxLab:16}):'<p class="empty">No measured settings to plot for this selection.</p>';
+      host.innerHTML=scatterSvg(pts,{host,aria:`${c.title} versus AA v${source.indexVersion} intelligence at the exact published setting`,xfmt:c.format,yfmt:v=>String(Math.round(v)),xtitle:c.title,shortX:$("#ch-"+c.id+" h2").textContent,ytitle:`AA Intelligence Index v${source.indexVersion}`,maxLab:16,linear,labels,front:pareto?"min":null});
+    }
     wire(host);
   }
-  if(state.sec!=="tasktokens") return;
+  if(!AA_TASK_CHARTS.some(c=>c.id===state.sec)) return;
   const settings=aaScope().filter(r=>state.taskEffort==="all"||aaTaskEffort(r)===state.taskEffort);
   $("#aatask-table").innerHTML='<table><thead><tr><th scope="col">AA model / setting</th><th scope="col">Index v5.0.2</th><th scope="col">Output tokens/task</th><th scope="col">Reasoning tokens/task</th><th scope="col">Answer tokens/task</th><th scope="col">Time/task (seconds)</th><th scope="col">USD / weighted task</th><th scope="col">USD / source Index run</th></tr></thead><tbody>'
     +settings.map(r=>`<tr><th scope="row"><a href="${source.source}/${encodeURIComponent(r.release.slug)}" target="_blank" rel="noopener">${esc(r.name)}</a><small> · ${esc(r.slug)}</small></th>`
@@ -3920,7 +4002,8 @@ async function chartPNG(){
   const swatch=e=>{const dot=$("i",e); if(!dot) return null; const s=getComputedStyle(dot); return {color:s.backgroundColor,stroke:s.borderTopColor,border:parseFloat(s.borderTopWidth)||0,size:Math.min(16,parseFloat(s.width)||9),circle:parseFloat(s.borderTopLeftRadius)>0,line:dot.classList.contains("lk")};};
   $$(".legend > span,.effkey > span",card).forEach(e=>add(e.textContent,{size:12,swatch:swatch(e)}));
   $$(".cmpctx",card).forEach(e=>{if(!e.hidden) add(e.textContent,{size:11});});
-  $$(".axisgroups select,select[id$='-effort'],#efflvsel [aria-pressed='true']",card).forEach(e=>add(e.tagName==="SELECT"?e.selectedOptions[0].textContent:e.textContent,{size:12,bold:true}));
+  $$(".axisgroups select,select[id$='-effort']:not([hidden]),#efflvsel [aria-pressed='true']",card).forEach(e=>add(e.tagName==="SELECT"?e.selectedOptions[0].textContent:e.textContent,{size:12,bold:true}));
+  if($("#tasktools",card)) add(`AA ${AA_TASK_SNAPSHOT.indexVersion} · ${AA_TASK_SNAPSHOT.observedAt.slice(0,10)} · `+(taskView.bars?`${taskView.group?"Model ranges by maximum":"Individual settings"} · ${$("#taskasc").textContent}`:`Scatter · ${state.cmp.linear?"Linear":"Log"}${state.cmp.pareto?" · Pareto":""}`),{size:12});
   let image=null, imageY=y, imageH=0;
   if(source){
     const clone=source.cloneNode(true), nodes=[source,...source.querySelectorAll("*")], copies=[clone,...clone.querySelectorAll("*")];
@@ -3935,7 +4018,7 @@ async function chartPNG(){
   $$(".effnums li,.effmore > span,.effmore button,.efffrontlist,.frontlist",card).forEach(e=>add(e.textContent,{size:12,swatch:swatch(e)}));
   if($(".zero-price",card)) add($(".zero-price",card).textContent,{size:12});
   add(`Frontier Board · Snapshot ${ASOF} · ${state.lens==="api"?"API prices":"Monthly plans"}`,{size:11});
-  const H=Math.ceil(y+pad); canvas.width=Math.ceil(W*2); canvas.height=H*2; ctx.scale(2,2); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  const H=Math.ceil(y+pad), scale=Math.min(2,16000/H); canvas.width=Math.ceil(W*scale); canvas.height=Math.min(H*2,16000); ctx.scale(scale,scale); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
   if(image) ctx.drawImage(image,pad,imageY,max,imageH);
   lines.forEach(l=>{ctx.font=l.font; ctx.fillStyle=l.color; ctx.fillText(l.text,l.x,l.y); const s=l.swatch;
     if(s){ctx.fillStyle=s.color; ctx.strokeStyle=s.stroke; ctx.lineWidth=s.border||1;
@@ -3982,6 +4065,7 @@ function syncURL(){
     if(state.sec) q.push("chart="+state.sec);
     const h=EFF_ORDER.filter(e=>c.hideEff.has(e)); if(h.length) q.push("hide="+h.join(","));
     if(c.linear) q.push("scale=linear"); if(c.pareto) q.push("pareto=1"); if(!c.labels) q.push("labels=0");
+    if(taskView.bars) q.push("view=bars"); if(!taskView.group) q.push("group=0"); if(taskView.asc) q.push("order=asc");
   }
   const h=location.hash, ht=/^#[\w-]+$/.test(h)&&!/^#ch-/.test(h)&&document.getElementById(h.slice(1));
   const keep=ht&&ht.closest(".panel")&&ht.closest(".panel").id==="p-"+t?h:"";
@@ -4030,6 +4114,7 @@ function urlApply(){
   if(p.get("scale")==="linear") c.linear=true;
   if(on(p.get("pareto"))) c.pareto=true;
   if(off(p.get("labels"))) c.labels=false;
+  taskView.bars=p.get("view")==="bars"; taskView.group=!off(p.get("group")); taskView.asc=p.get("order")==="asc";
   if(state.sec) try{history.scrollRestoration="manual";}catch(e){}
 }
 function urlLand(){
