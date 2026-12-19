@@ -4250,8 +4250,11 @@ function syncURL(){
   q.push("tab="+TABQ[t]);
   if(t==="board"&&!compared.size&&!state.noEffort) state.tableChartScope=filtersOn()?filtered().map(m=>m.name):null;
   const names=compared.size||state.noEffort?[...compared]:state.tableChartScope;
-  if(names) q.push("models="+(names.length===MODELS.length?"all":names.map(slug).join(",")));
-  if(state.tableChartScope) q.push("scope=table");
+  const modelsQ=names&&(names.length===MODELS.length?"all":names.map(slug).join(","));
+  // Table filters aren't in the URL, so the scope they imply rides only on the chart links from the Table.
+  const linkOnly=t==="board"&&state.tableChartScope&&names===state.tableChartScope;
+  if(names&&!linkOnly) q.push("models="+modelsQ);
+  if(state.tableChartScope&&!linkOnly) q.push("scope=table");
   if(metrics.join()!==defaultMetrics.join()) q.push("metrics="+metrics.join());
   if($("#comparelimit").value!=="5") q.push("top="+$("#comparelimit").value);
   for(const key of ["x","y"]){const el=$("#"+key+"axis"); if(el.selectedIndex>0) q.push(key+"="+encodeURIComponent(el.value));}
@@ -4275,6 +4278,7 @@ function syncURL(){
     const params=new URLSearchParams(q.join("&"));
     for(const k of ["budget","metered","plan","against"]) params.delete(k);
     params.set("tab","charts"); params.set("chart",a.dataset.chart);
+    if(linkOnly){params.set("models",modelsQ); params.set("scope","table");}
     a.href="?"+params.toString();
   });
   if(u!==location.pathname+location.search+location.hash) try{history.replaceState(history.state,"",u);}catch(e){}

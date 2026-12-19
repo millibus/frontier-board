@@ -134,6 +134,7 @@ try {
       return m.includes("claude") && !m.includes("gpt");
     }, null, { timeout: 3000 }).then(() => true, () => false);
     if (!linked) problems.push("chart links kept a stale Table search for new-tab opens");
+    if (new URL(nav.url()).searchParams.has("models")) problems.push("Table URL carries a chart scope its reload cannot restore");
     await nav.fill("#q", "");
 
     const hidden = await nav.evaluate(() => EFF_ORDER.join(","));
