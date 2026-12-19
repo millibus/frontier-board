@@ -4138,7 +4138,7 @@ function chartInit(){
       if(curTab()!=="quad"){setTab("quad"); state.sec=id; render();}
       secGo(id); syncURL();
     };
-    $(i<6?"#chartlinks":"#morelinks").append(a);
+    $(i<5?"#chartlinks":"#morelinks").append(a);
   });
   document.addEventListener("click",e=>{ if(!e.target.closest("#chartmore")) $("#chartmore").open=false; });
   $("#chartmore").onkeydown=e=>{if(e.key==="Escape"){$("#chartmore").open=false; $("#chartmore summary").focus();}};
