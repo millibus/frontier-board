@@ -2821,14 +2821,14 @@ function hbarSvg(items,o){
 }
 function renderBarsets(rows){
   const cur=rows;
-  const idx=cur.filter(m=>val(m,"aaii")!=null&&!state.cmp.hideEff.has(topEff(m))).sort((a,b)=>val(b,"aaii")-val(a,"aaii")||a.name.localeCompare(b.name));
+  const idx=cur.filter(m=>val(m,"aaii")!=null&&!state.cmp.hideEff.has(effRows(m)[0]?.e)).sort((a,b)=>val(b,"aaii")-val(a,"aaii")||a.name.localeCompare(b.name));
   effKey("#effkey0",EFF_ORDER.filter(e=>idx.some(m=>topEff(m)===e)));
   $("#c-index").innerHTML=hbarSvg(idx.map(m=>({name:m.name,v:val(m,"aaii"),fill:rankFill(m),
       label:val(m,"aaii"),eff:topEff(m),
       tip:modelTip(m,[["Index",val(m,"aaii")],["Effort level",topEff(m)?EFF_NAME[topEff(m)]:"single setting"],["Cost per index task",val(m,"costTask")!=null?fmt(val(m,"costTask"),"usd2"):"—"]])})),
     {aria:"Intelligence Index ranked",host:$("#c-index"),W:980,ml:200,mr:110,rowH:21});
   const set=(host,key,asc,lab,tipk,ax={})=>{
-    const d=cur.filter(m=>val(m,key)!=null&&val(m,key)>0&&(key==="price"||!state.cmp.hideEff.has(topEff(m)))).sort((a,b)=>(asc?val(a,key)-val(b,key):val(b,key)-val(a,key))||a.name.localeCompare(b.name));
+    const d=cur.filter(m=>val(m,key)!=null&&val(m,key)>0&&(key==="price"||!state.cmp.hideEff.has(effRows(m)[0]?.e))).sort((a,b)=>(asc?val(a,key)-val(b,key):val(b,key)-val(a,key))||a.name.localeCompare(b.name));
     $(host).innerHTML=hbarSvg(d.map(m=>({name:m.name,v:val(m,key),fill:rankFill(m),label:lab(val(m,key)),
       tip:modelTip(m,[[tipk,lab(val(m,key))],["Index",val(m,"aaii")!=null?val(m,"aaii")+(topEff(m)?" · "+topEff(m):""):"—"]])})),
       {aria:tipk,host:$(host),W:980,ml:200,mr:110,rowH:22,...ax});

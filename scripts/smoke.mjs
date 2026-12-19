@@ -146,6 +146,12 @@ try {
       if (chart === "speedq" && (await nav.locator("#speedq-front").textContent()).trim()) problems.push("speed frontier retained hidden levels");
     }
 
+    await nav.goto(url + "?chart=index&models=gpt-6-sol");
+    const single = () => nav.locator("#c-index").textContent().then(t => t.includes("GPT-6 Sol"));
+    if (!await single()) problems.push("single-setting model missing from the Index ranking");
+    await nav.goto(url + "?chart=index&models=gpt-6-sol&hide=max");
+    if (await single()) problems.push("Index ranking kept a single-setting model at a hidden effort level");
+
     await nav.goto(url + "?chart=speedq&models=claude-fable-5.2");
     const primary = await nav.evaluate(() => topEff(chartModels()[0]));
     await nav.click('#cmpeff [data-e="' + primary + '"]');
