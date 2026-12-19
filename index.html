@@ -2959,9 +2959,9 @@ function refill(host,html){ const a=document.activeElement, k=a&&host.contains(a
 function effHover(n){
   effUI.chip=n;
   effApply();
-  $$("#chartstage .card:not([hidden]) [data-model]").forEach(mark=>{
-    mark.classList.toggle("model-muted",!!n&&mark.dataset.model!==n);
-  });
+  const marks=$$("#chartstage .card:not([hidden]) [data-model]");
+  const visible=!!n&&marks.some(mark=>mark.dataset.model===n);
+  marks.forEach(mark=>mark.classList.toggle("model-muted",visible&&mark.dataset.model!==n));
 }
 const modelAttr=n=>n?` data-model="${esc(n)}"`:"";
 function renderEffList(){
@@ -3228,7 +3228,7 @@ function effApply(){
   const U=effUI, hc=U.hov&&U.charts[U.hov.host], hl=(hc&&hc.P[U.hov.i]?hc.P[U.hov.i].m.name:null)||U.ser||U.chip||U.latch||null;
   Object.values(U.charts).forEach(c=>{
     if(!c.svg.isConnected){ delete U.charts[c.sel]; return; }
-    c.svg.classList.toggle("hl",!!hl);
+    c.svg.classList.toggle("hl",!!hl&&c.parts.some(g=>g.dataset.m===hl));
     c.parts.forEach(g=>g.classList.toggle("on",g.dataset.m===hl));
     c.labs.forEach(g=>g.setAttribute("aria-pressed",g.dataset.m===U.latch));
     const pinI=U.pin&&U.pin.host===c.sel?c.P.findIndex(p=>p.m.name===U.pin.m&&p.r.e===U.pin.e):-1;

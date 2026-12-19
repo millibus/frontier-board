@@ -111,6 +111,8 @@ try {
     if (!(await series.evaluate(e=>e.classList.contains("on")))) problems.push("hovering the rail did not highlight the model");
     await row.click();
     if (await series.count() || !landing.url().includes("models=")) problems.push("rail removal did not update the chart and URL");
+    await row.hover();
+    if (await landing.locator("#c-effcost .effsvg.hl").count()) problems.push("an unplotted model dims the chart");
     await row.press("Enter");
     if (await series.count() !== 1) problems.push("keyboard model toggle did not restore the series");
     await selectChart(landing,"speed");
