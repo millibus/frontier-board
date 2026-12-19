@@ -2671,9 +2671,9 @@ function frontText(front,xfmt,yfmt,xDir){
 }
 
 function scatterSvg(pts,o){
-  const W=fitW(o.host,980), nar=W<600, H=nar?Math.round(W*1.15):o.H||560, mr=nar?14:96, mt=22, mb=58, ih=H-mt-mb,
-        ml=Math.max(nar?46:62, 34+Math.max(...pts.map(p=>String(o.yfmt(p.y)).length))*6.4), iw=W-ml-mr;
   const xs=pts.map(p=>p.x), ys=pts.map(p=>p.y), lx=Math.log10, gh=(o.ghost||[]).flatMap(g=>g.rows), ax=xs.concat(gh.map(r=>r.speed)), ay=ys.concat(gh.map(r=>r.aaii));
+  const W=fitW(o.host,980), nar=W<600, H=nar?Math.round(W*1.15):o.H||560, mr=nar?14:96, mt=22, mb=58, ih=H-mt-mb,
+        ml=Math.max(nar?46:62, 34+Math.max(...ay.map(y=>String(o.yfmt(y)).length))*6.4), iw=W-ml-mr;
   const x0=o.linear?0:lx(Math.min(...ax))-0.12, x1=o.linear?(Math.max(...ax)*1.05||1):lx(Math.max(...ax))+0.12;
   const yp=(Math.max(...ay)-Math.min(...ay))*0.09||1, y0=Math.min(...ay)-yp, y1=Math.max(...ay)+yp;
   const X=v=>ml+((o.linear?v:lx(v))-x0)/(x1-x0)*iw, Y=v=>mt+ih-(v-y0)/(y1-y0)*ih;
@@ -2691,7 +2691,7 @@ function scatterSvg(pts,o){
       +"<!--Q0--><!--Q1--><!--Q2--><!--Q3-->";
   }
   s+=`<text class="axtitle" x="${ml+iw/2}" y="${H-12}" text-anchor="middle"${nar?' style="font-size:9.5px"':""}>${nar?o.shortX||o.xtitle:o.xtitle}${o.linear?"":nar?" (log)":" — log scale"}</text><text class="axtitle" transform="translate(15,${mt+ih/2}) rotate(-90)" text-anchor="middle">${o.ytitle}</text>`;
-  const front=o.front?new Set(paretoFront(o.frontOf?pts.filter(o.frontOf):pts,o.front)):new Set();
+  const front=new Set(o.frontier||(o.front?paretoFront(o.frontOf?pts.filter(o.frontOf):pts,o.front):[]));
   (o.paths||[]).forEach(q=>{ if(q.pts.length>1) s+=`<polyline class="pathline" stroke="${q.stroke}" points="${q.pts.map(a=>X(a.x).toFixed(1)+","+Y(a.y).toFixed(1)).join(" ")}"/>`; });
   (o.ghost||[]).forEach(({m,rows})=>{
     const rs=[...rows].sort((a,b)=>EFF_ORDER.indexOf(a.e)-EFF_ORDER.indexOf(b.e));
@@ -2700,7 +2700,7 @@ function scatterSvg(pts,o){
     s+=rs.filter(r=>r.e!==topEff(m)).map(r=>`<circle class="effdot ghost" data-tip="${esc(modelTip(m,[["Effort",EFF_NAME[r.e]],["Index",r.aaii],["Output speed",r.speed+" tok/s"]]))}" cx="${X(r.speed).toFixed(1)}" cy="${Y(r.aaii).toFixed(1)}" r="3.5" fill="${EFF_SHADE[r.e]}"/>`).join("");
     s+="</g>";
   });
-  const fr=[...front], ymed=med(ys), lineBoxes=[];
+  const fr=[...front], ymed=med(ys.length?ys:ay), lineBoxes=[];
   fr.slice(1).forEach((p,k)=>{const q=fr[k], steep=Math.min(p.y,q.y)<ymed, ax=X(q.x), ay=Y(q.y), bx=X(p.x), by=Y(p.y);
     s+=`<line class="frontline${steep?" steep":""}" x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}"/>`;
     const n=Math.ceil(Math.hypot(bx-ax,by-ay)/6);
@@ -2741,7 +2741,8 @@ const rankFill=m=>curTab()==="quad"||compared.size?modelColor(m):"var(--accent)"
 
 function renderQuad(rows){
   const xk=$("#xaxis").value, yk=$("#yaxis").value, host=$("#quad");
-  const ms=rows.filter(m=>val(m,xk)!=null&&val(m,yk)!=null&&val(m,xk)>0);
+  const ms=rows.filter(m=>val(m,xk)!=null&&val(m,yk)!=null&&val(m,xk)>0
+    &&(xk!=="costTask"&&yk!=="aaii"||!state.cmp.hideEff.has(effRows(m)[0]?.e)));
   chartOmissions(ms);
   if(!ms.length){host.innerHTML='<p class="empty">No matching models with both measures and a positive cost.</p>';$("#quad-front").replaceChildren();$("#quad-sub").textContent="";return;}
   const pts=ms.map(m=>({x:val(m,xk),y:val(m,yk),r:6.5,fill:idFill(m),label:m.name,model:m.name,
@@ -2757,17 +2758,25 @@ function renderQuad(rows){
 }
 
 function renderSpeedQ(rows){
-  const host=$("#c-speedq"), ms=rows.filter(m=>val(m,"speed")&&val(m,"aaii")!=null);
-  chartOmissions(ms);
-  if(!ms.length){host.innerHTML='<p class="empty">No matching models with both speed and Index measured.</p>';$("#speedq-front").replaceChildren();effKey("#effkey5",[]);return;}
-  const ghost=ms.filter(m=>state.effSel?.has(m.name)&&topEff(m)).map(m=>({m,rows:effRows(m).filter(r=>r.speed>0&&r.aaii!=null&&!state.cmp.hideEff.has(r.e))}));
+  const host=$("#c-speedq"), measured=rows.filter(m=>val(m,"speed")&&val(m,"aaii")!=null);
+  const ms=measured.filter(m=>!state.cmp.hideEff.has(effRows(m)[0]?.e));
+  const ghost=measured.filter(m=>state.effSel?.has(m.name)&&topEff(m)).map(m=>({m,rows:effRows(m).filter(r=>r.speed>0&&r.aaii!=null&&!state.cmp.hideEff.has(r.e))}));
   effKey("#effkey5",EFF_ORDER.filter(e=>ghost.some(g=>e!==topEff(g.m)&&g.rows.some(r=>r.e===e))));
   const pts=ms.map(m=>({x:val(m,"speed"),y:val(m,"aaii"),fill:idFill(m),label:m.name,model:m.name,
       tip:modelTip(m,[["Index",val(m,"aaii")+(topEff(m)?" · "+topEff(m):"")],["Output speed",Math.round(val(m,"speed"))+" tok/s"],["Time to first answer token",val(m,"ttft")!=null?fmt(val(m,"ttft"),"n1")+" s":"—"]])}));
+  const secondary=ghost.flatMap(({m,rows})=>rows.filter(r=>r.e!==topEff(m)).map(r=>({
+    x:r.speed,y:r.aaii,label:m.name+" · "+EFF_NAME[r.e]
+  })));
+  chartOmissions([...ms,...ghost.filter(g=>g.rows.length).map(g=>g.m)]);
+  if(!pts.length&&!secondary.length){
+    host.innerHTML='<p class="empty">No matching models with speed and Index at the visible effort levels.</p>';
+    $("#speedq-front").replaceChildren(); return;
+  }
+  const frontier=paretoFront([...pts,...secondary],"max");
   host.innerHTML=scatterSvg(pts,
     {aria:"Capability against output speed",host,H:520,ghost,xfmt:plain,yfmt:v=>String(Math.round(v)),xtitle:"Output speed — tokens per second",ytitle:"AA Intelligence Index",
-     quad:ms.length>=3&&["Smart, slow","Smart and fast","Slow","Fast, less capable"],front:"max"});
-  $("#speedq-front").innerHTML=frontText(paretoFront(pts,"max"),v=>Math.round(v)+" tok/s",v=>String(Math.round(v)),"max");
+     quad:ms.length>=3&&["Smart, slow","Smart and fast","Slow","Fast, less capable"],frontier});
+  $("#speedq-front").innerHTML=frontText(frontier,v=>Math.round(v)+" tok/s",v=>String(Math.round(v)),"max");
   wire(host);
 }
 
@@ -2890,11 +2899,11 @@ function renderEffort(rows){
   host.innerHTML=s+"</svg>"; wire(host);
 }
 
-const SERIES=12, DEFAULT_CHART="effcost", EFF_KEY="fb-effpick";
+const SERIES=12, DEFAULT_CHART="effcost";
 const effCands=()=>MODELS.filter(m=>effRowsAll(m).some(r=>r.aaii!=null&&(r.cost>0||r.ttft>0))).sort((a,b)=>effRowsAll(b)[0].aaii-effRowsAll(a)[0].aaii||a.name.localeCompare(b.name));
 const chartRoster=()=>[...MODELS].sort((a,b)=>(val(b,"aaii")??-1)-(val(a,"aaii")??-1)||a.name.localeCompare(b.name));
 const effPreset=()=>chartRoster().filter(m=>m.tier==="frontier"&&val(m,"aaii")!=null).slice(0,SERIES).map(m=>m.name);
-const chartModels=()=>compared.size?[...compared].map(n=>byName[n]):state.noEffort?[]:filtersOn()?MODELS.filter(m=>passes(m)):effPreset().map(n=>byName[n]);
+const chartModels=()=>compared.size?[...compared].map(n=>byName[n]):state.noEffort?[]:(state.tableChartScope??effPreset()).map(n=>byName[n]);
 state.effSel=null; state.effCol=new Map();
 state.cmp={linear:false,pareto:false,labels:true,hideEff:new Set()};
 function effSetPicks(names){
@@ -2903,11 +2912,7 @@ function effSetPicks(names){
   state.effCol=new Map([...state.effSel].map(n=>[n,MODELS.findIndex(m=>m.name===n)]));
 }
 const effColor=n=>modelColor(MODELS.find(m=>m.name===n));
-// An explicit set travels across views. Defaults and filter results aren't user selections.
 function effInit(names){
-  if(names==null&&curTab()==="board"&&!location.search){
-    try{const saved=JSON.parse(localStorage.getItem(EFF_KEY)); if(Array.isArray(saved)) names=saved.filter(n=>Object.hasOwn(byName,n));}catch(e){}
-  }
   if(names) names.forEach(n=>compared.add(n));
   state.noEffort=names?.length===0;
   syncEffort();
@@ -2917,8 +2922,8 @@ function syncEffort(){
 }
 function boardPicksChanged(empty=false){
   state.noEffort=empty;
+  state.tableChartScope=null;
   syncEffort();
-  try{ if(compared.size||empty) localStorage.setItem(EFF_KEY,JSON.stringify([...compared])); else localStorage.removeItem(EFF_KEY); }catch(e){}
   syncURL();
 }
 function keepView(fn){
@@ -3258,7 +3263,7 @@ function renderEffLevel(rows,lvls){
   const at=lv=>rows.map(m=>({m,r:effRows(m).find(r=>r.e===lv)})).filter(o=>o.r);
   refill($("#efflvsel"),lvls.map(e=>`<button type="button" class="chip" data-k="${e}" data-lv="${e}" aria-pressed="${e===state.effLv}">${EFF_NAME[e]} <span class="eff">${at(e).length}</span></button>`).join(""));
   $$("#efflvsel .chip").forEach(b=>b.onclick=()=>{state.effLv=b.dataset.lv; renderCharts(chartModels()); syncURL();});
-  const d=at(state.effLv).sort((a,b)=>b.r.aaii-a.r.aaii||(a.r.cost??1e9)-(b.r.cost??1e9));
+  const d=(lvls.includes(state.effLv)?at(state.effLv):[]).sort((a,b)=>b.r.aaii-a.r.aaii||(a.r.cost??1e9)-(b.r.cost??1e9));
   $("#c-efflevel").innerHTML=d.length?hbarSvg(d.map(({m,r})=>({name:m.name,v:r.aaii,fill:rankFill(m),
       label:r.aaii+(r.cost!=null?"  "+money(r.cost)+"/task":""),
       tip:modelTip(m,[["Effort",EFF_NAME[r.e]],["Index",r.aaii],["Cost per index task",r.cost!=null?"$"+r.cost:"—"],["Output speed",r.speed!=null?r.speed+" tok/s":"—"],["Time to first answer token",r.ttft!=null?r.ttft+" s":"—"]])})),
@@ -3397,7 +3402,7 @@ function renderCharts(rows){
 }
 
 function renderPPP(rows){
-  const d=rows.filter(m=>val(m,"price")!=null&&val(m,"aaii")!=null)
+  const d=rows.filter(m=>val(m,"price")!=null&&val(m,"aaii")!=null&&!state.cmp.hideEff.has(effRows(m)[0]?.e))
     .map(m=>({m,v:val(m,"price")/val(m,"aaii")})).sort((a,b)=>a.v-b.v||a.m.name.localeCompare(b.m.name)).slice(0,22);
   const host=$("#ppp");
   if(!d.length){host.innerHTML='<p class="empty">No models with both a price and an Index score.</p>';return;}
@@ -4028,6 +4033,9 @@ $("#sbx").onchange=e=>{ state.subX=e.target.value; renderUse(); syncURL(); };
 const curTab=()=>document.documentElement.dataset.tab||"board";
 function setTab(p){
   hideTip();
+  if(p==="quad"&&curTab()==="board"&&!compared.size&&!state.noEffort){
+    state.tableChartScope=filtersOn()?filtered().map(m=>m.name):null;
+  }
   if(p!=="src") state.prevTab=p;
   document.documentElement.dataset.tab=p;
   const prev=state.prevTab||"quad";
@@ -4239,8 +4247,10 @@ function secTrack(force){
 }
 function syncURL(){
   const q=[], c=state.cmp, t=curTab();
-  if(t!=="board") q.push("tab="+TABQ[t]);
-  if(compared.size||state.noEffort) q.push("models="+(compared.size===MODELS.length?"all":[...compared].map(slug).join(",")));
+  q.push("tab="+TABQ[t]);
+  const names=compared.size||state.noEffort?[...compared]:state.tableChartScope;
+  if(names) q.push("models="+(names.length===MODELS.length?"all":names.map(slug).join(",")));
+  if(state.tableChartScope) q.push("scope=table");
   if(metrics.join()!==defaultMetrics.join()) q.push("metrics="+metrics.join());
   if($("#comparelimit").value!=="5") q.push("top="+$("#comparelimit").value);
   for(const key of ["x","y"]){const el=$("#"+key+"axis"); if(el.selectedIndex>0) q.push(key+"="+encodeURIComponent(el.value));}
@@ -4305,7 +4315,9 @@ function urlApply(){
   (p.get("metrics")||"").split(",").slice(0,metrics.length).forEach((k,i)=>{if(allowed.includes(k)) metrics[i]=k;});
   state.taskEffort=AA_TASK_SNAPSHOT.rows.some(r=>aaTaskEffort(r)===p.get("setting"))?p.get("setting"):"all";
   if(EFF_ORDER.includes(p.get("level"))) state.effLv=p.get("level");
-  effInit(names);
+  // Keep filter-derived selections replaceable by the next Table search after reload.
+  if(names&&p.get("scope")==="table") state.tableChartScope=names;
+  effInit(state.tableChartScope?null:names);
   (p.get("hide")||"").split(",").forEach(e=>EFF_ORDER.includes(e)&&c.hideEff.add(e));
   if(p.get("scale")==="linear") c.linear=true;
   if(on(p.get("pareto"))) c.pareto=true;

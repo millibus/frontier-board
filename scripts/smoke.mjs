@@ -91,6 +91,59 @@ try {
   };
 
   {
+    const nav = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await nav.goto(url);
+    for (const [tab, param] of [["board", "board"], ["subs", "subscriptions"], ["bench", "benchmarks"]]) {
+      await nav.click("#t-" + tab);
+      await nav.reload();
+      if (new URL(nav.url()).searchParams.get("tab") !== param || !await nav.isVisible("#p-" + tab + ".on")) {
+        problems.push(tab + " did not survive reload");
+      }
+    }
+    const picks = () => nav.locator('#efflist button[aria-pressed="true"]').evaluateAll(rows => rows.map(row => row.dataset.m));
+    await nav.click("#t-quad");
+    const defaults = await picks();
+    await nav.click("#t-board");
+    await nav.fill("#q", "OpenAI");
+    await nav.click("#t-quad");
+    const narrowed = await picks();
+    if (!narrowed.length || narrowed.length >= defaults.length || !new URL(nav.url()).searchParams.get("models")) {
+      problems.push("Table search did not write the narrowed chart selection to the URL");
+    }
+    await nav.click(".cmpreset");
+    if (defaults.length !== 12 || JSON.stringify(await picks()) !== JSON.stringify(defaults)) {
+      problems.push("chart Reset did not restore the twelve defaults with a Table search active");
+    }
+    await nav.click("#t-board");
+    await nav.click("#t-quad");
+    await nav.reload();
+    if (JSON.stringify(await picks()) !== JSON.stringify(narrowed)) problems.push("filtered chart selection changed on reload");
+
+    await nav.click("#t-board");
+    await nav.fill("#q", "");
+    await nav.click("#t-quad");
+    if (JSON.stringify(await picks()) !== JSON.stringify(defaults)) problems.push("clearing Table search after reload did not restore the default chart scope");
+
+    const hidden = await nav.evaluate(() => EFF_ORDER.join(","));
+    for (const [chart, host] of [["efflevel", "#c-efflevel"], ["speedq", "#c-speedq"], ["price", "#quad"], ["ppp", "#ppp"]]) {
+      await nav.goto(url + "?chart=" + chart + "&lens=api&hide=" + hidden);
+      if (!await nav.isVisible(host + " .empty") || await nav.isVisible(host + " svg")) {
+        problems.push(chart + " plotted hidden effort levels");
+      }
+      if (chart === "speedq" && (await nav.locator("#speedq-front").textContent()).trim()) problems.push("speed frontier retained hidden levels");
+    }
+
+    await nav.goto(url + "?chart=speedq&models=claude-fable-5.2");
+    const primary = await nav.evaluate(() => topEff(chartModels()[0]));
+    await nav.click('#cmpeff [data-e="' + primary + '"]');
+    if (await nav.locator("#c-speedq circle.pt").count() || !await nav.locator("#c-speedq circle.ghost").count()
+        || !(await nav.locator("#speedq-front").textContent()).includes("Claude Fable 5.2")) {
+      problems.push("speed chart lost its visible secondary measurements or kept the hidden primary");
+    }
+    await nav.close();
+  }
+
+  {
     const landing = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     landing.on("pageerror", e => problems.push(`landing pageerror: ${e.message}`));
     landing.on("console", m => { if (m.type() === "error" && !ignorable(m.location()?.url || "")) problems.push(`landing console: ${m.text()}`); });
