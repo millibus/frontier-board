@@ -50,9 +50,9 @@ try {
   if (!(await page.locator('html[lang="en"] head > style').count()) || !(await page.locator("h1").count())) problems.push("the HTML shell lacks English language, head styles, or a main heading");
   const tabs = page.locator(".tabs[role=tablist] .tab:visible");
   const expectedTabs = [
-    ["t-board", "Overview"],
-    ["t-quad", "Compare"],
-    ["t-subs", "Subscriptions"],
+    ["t-board", "Table"],
+    ["t-quad", "Charts"],
+    ["t-subs", "Plans"],
     ["t-bench", "Benchmarks"]
   ];
   const tabCheck = await tabs.evaluateAll((ts, exp) => ({
@@ -83,16 +83,42 @@ try {
   }
   const EXPECTED_CHARTS = ["index", "effort", "effcost", "efflat", "efflevel", "price", "speedq", "speed", "ttft", "blend", "ctx", "ppp", "tasktokens", "tasktime", "taskcost", "tasktotal"];
   const API_CHARTS = ["price", "blend", "ppp", "taskcost", "tasktotal"];
-  let missingChartSelectLogged = false;
   const selectChart = async (p, id) => {
-    const sel = p.locator("#chartselect");
-    if (!(await sel.count())) {
-      if (!missingChartSelectLogged) { problems.push("Compare view is missing native grouped chart selector #chartselect"); missingChartSelectLogged = true; }
-      return false;
-    }
-    await p.selectOption("#chartselect", id);
+    const link = p.locator(`[data-chart="${id}"]`);
+    if (await link.evaluate(a => !!a.closest("#chartmore")) && !await link.isVisible()) await p.click("#chartmore summary");
+    await link.click();
     return true;
   };
+
+  {
+    const landing = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    landing.on("pageerror", e => problems.push(`landing pageerror: ${e.message}`));
+    landing.on("console", m => { if (m.type() === "error" && !ignorable(m.location()?.url || "")) problems.push(`landing console: ${m.text()}`); });
+    await landing.goto(url);
+    const state = await landing.evaluate(() => {
+      window.workspaceMarker = 1;
+      const visible = e => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden";
+      return { stage: !!document.querySelector("#ch-effcost:not([hidden]) svg"), rail: visible(document.querySelector("#effq")),
+        series: document.querySelectorAll("#c-effcost .effg").length, height: document.documentElement.scrollHeight,
+        viewport: innerHeight, prose: [...document.querySelectorAll("p,.sub,[role=note]")].filter(e=>visible(e)&&e.textContent.trim().split(/\s+/).length>12).map(e=>e.textContent) };
+    });
+    if (!state.stage || !state.rail || state.series < 8 || state.height > state.viewport || state.prose.length) problems.push(`unexpected landing layout: ${JSON.stringify(state)}`);
+    const pick = landing.locator('#efflist button[aria-pressed="true"]:visible').first();
+    const name = await pick.getAttribute("data-m");
+    const row = landing.locator(`#efflist button[data-m="${name}"]`);
+    const series = landing.locator(`#c-effcost .effg[data-m="${name}"]`);
+    await row.hover();
+    if (!(await series.evaluate(e=>e.classList.contains("on")))) problems.push("hovering the rail did not highlight the model");
+    await row.click();
+    if (await series.count() || !landing.url().includes("models=")) problems.push("rail removal did not update the chart and URL");
+    await row.press("Enter");
+    if (await series.count() !== 1) problems.push("keyboard model toggle did not restore the series");
+    await selectChart(landing,"speed");
+    if (!(await landing.isVisible("#c-speed svg")) || !landing.url().includes("chart=speed") || !(await landing.evaluate(() => window.workspaceMarker))) problems.push("chart navigation did not update in place");
+    await landing.goto(url+"?chart=nonsense");
+    if (!await landing.isVisible("#c-effcost svg")) problems.push("unknown chart did not fall back to cost by effort");
+    await landing.close();
+  }
 
   const rows = await page.locator("#board tbody tr[data-m]").count();
   if (!rows) problems.push("Board table has no rows");
@@ -108,8 +134,8 @@ try {
         delete model.s.aaii;
         PLANS.forEach(p=>delete p.models[name]);
       }\nconst ARCHIVE=`);
-      await aged.route(url, route => route.fulfill({ contentType: "text/html; charset=utf-8", body: fixture }));
-      await aged.goto(url, { waitUntil: "load" });
+      await aged.route(url+"?tab=board", route => route.fulfill({ contentType: "text/html; charset=utf-8", body: fixture }));
+      await aged.goto(url+"?tab=board", { waitUntil: "load" });
       const kept = await aged.evaluate(n => {
         const m = byName[n];
         return m?.rel === "2000-01-01" && val(m, "aaii") == null && !PLANS.some(p => Object.hasOwn(p.models, n)) && !ARCHIVE.has(n);
@@ -118,8 +144,8 @@ try {
     } finally { await aged.close(); }
   }
   const asof = await page.textContent("#asof"), nm = await page.textContent("#nmodels");
-  if (asof !== ASOF) problems.push(`header ASOF "${asof}" ≠ "${ASOF}"`);
-  if (+nm !== nModels) problems.push(`header model count ${nm} ≠ ${nModels}`);
+  if (asof !== ASOF) problems.push(`Sources ASOF "${asof}" ≠ "${ASOF}"`);
+  if (+nm !== nModels) problems.push(`Sources model count ${nm} ≠ ${nModels}`);
   if (!(await page.locator("footer.foot").count())) problems.push("footer is missing");
   const numeric = await page.evaluate(() => {
     const saved = { lens: state.lens, sort: state.sort, dir: state.dir }, bad = [];
@@ -354,7 +380,7 @@ try {
     const on = await page.locator(`#p-${t}.on`).count();
     if (!on) problems.push(`tab ${t} did not open`);
   }
-  if (!(await page.locator("#c-index svg").count())) problems.push("Compare tab rendered no Intelligence Index chart");
+  if (!(await page.locator("#c-effcost svg").count())) problems.push("Compare tab rendered no cost by effort chart");
   if (await page.locator('#caveats, #caveats-h, a[href="#caveats-h"], .warnbox').count() || /caveats/i.test(await page.textContent("#foot-src"))) problems.push("Caveats still appear in the UI");
   if (!(await page.locator("#planlist .srccard").count())) problems.push("Sources view rendered no subscription plan sources");
   const sourceCount = await page.evaluate(() => Object.keys(BENCH).length);
@@ -505,26 +531,26 @@ try {
     const coding = await page.locator("#picks .pick").filter({ hasText: "Coding & agents" }).getAttribute("title");
     if (!coding || /vendor-run/i.test(coding)) bad("the API Board's Coding & agents tooltip misstates provenance");
     await page.click('.tab[data-p="quad"]');
-    if (await page.locator("#chartselect").count()) {
+    if (await page.locator("#chartlinks").count()) {
       for (const c of ["price", "blend", "ppp"]) {
-        await page.selectOption("#chartselect", c);
+        await selectChart(page, c);
         if (!(await page.locator("#ch-" + c).isVisible())) bad(`${c} cannot be selected under the API lens`);
         if ((await page.locator('#chartstage > .card:visible').count()) !== 1) bad("more than one chart is visible");
       }
-      await page.selectOption("#chartselect", "ppp");
+      await selectChart(page, "ppp");
       if (!page.url().includes("chart=ppp")) bad("selecting Price of a point did not put chart=ppp in the URL");
     } else await selectChart(page, "ppp");
     const afterLens = await page.evaluate(() => { document.querySelector('#lens [data-v="sub"]').click(); return location.search; });
     if (API_CHARTS.includes(new URL(afterLens, page.url()).searchParams.get("chart"))) bad(`switching to the subscription lens left an API-only chart in the URL: ${afterLens}`);
     for (const c of API_CHARTS.map(id => `#ch-${id}`)) if (await page.locator(c).isVisible()) bad(`${c} is shown under the subscription lens`);
-    if (await page.locator("#chartselect").count()) {
+    if (await page.locator("#chartlinks").count()) {
       const apiLocked = await page.evaluate(apiIds => {
-        const opts = [...document.querySelectorAll("#chartselect option")];
-        const locked = apiIds.every(id => { const o = opts.find(x => x.value === id); return !o || o.disabled || o.hidden; });
-        const kept = ["index", "effcost", "ctx", "tasktokens"].every(id => { const o = opts.find(x => x.value === id); return o && !o.disabled && !o.hidden; });
-        return { locked, kept, value: document.querySelector("#chartselect").value };
+        const opts = [...document.querySelectorAll("[data-chart]")];
+        const locked = apiIds.every(id => { const o = opts.find(x => x.dataset.chart === id); return !o || o.disabled || o.hidden; });
+        const kept = ["index", "effcost", "ctx", "tasktokens"].every(id => { const o = opts.find(x => x.dataset.chart === id); return o && !o.disabled && !o.hidden; });
+        return { locked, kept, value: document.querySelector("[data-chart][aria-current]")?.dataset.chart };
       }, API_CHARTS);
-      if (!apiLocked.locked || !apiLocked.kept || API_CHARTS.includes(apiLocked.value)) bad(`#chartselect did not hide/disable API options under subscription lens: ${JSON.stringify(apiLocked)}`);
+      if (!apiLocked.locked || !apiLocked.kept || API_CHARTS.includes(apiLocked.value)) bad(`Chart navigation did not hide API links under subscription lens: ${JSON.stringify(apiLocked)}`);
     }
     if (!(await page.locator('#cmpgroups [data-g="mine"]').count())) bad("the effort charts offer no My plans group once a plan is picked");
     await page.evaluate(id => { planToggle(id); try { localStorage.removeItem("fb-plans"); localStorage.removeItem("fb-lens"); } catch (e) {} }, pid);
@@ -535,9 +561,10 @@ try {
   const svgScale = svg => svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.click("#t-quad");
+  await page.click("#show-all-models");
   const ctxSelected = await selectChart(page, "ctx");
   const ctxGrp = await page.evaluate(() => {
-    const cur = filtered().filter(m => val(m, "ctx") > 0);
+    const cur = chartModels().filter(m => val(m, "ctx") > 0);
     const byRaw = new Map();
     for (const m of cur) { const v = val(m, "ctx"); byRaw.set(v, (byRaw.get(v) || 0) + 1); }
     const expected = [...byRaw.entries()].filter(([, n]) => n >= 3).map(([v]) => v).sort((a, b) => b - a);
@@ -566,6 +593,7 @@ try {
     });
     if (!expanded) problems.push("Enter on a Context group did not expand it, retain focus and dismiss its tooltip");
   }
+  await page.click(".cmpreset");
   const hash = await page.evaluate(() => new Promise(resolve => {
     addEventListener("hashchange", () => resolve({
       chart: new URLSearchParams(location.search).get("chart"), visible: !!document.querySelector("#ch-price").getClientRects().length
@@ -574,7 +602,7 @@ try {
   }));
   if (hash.chart === "price" && !hash.visible) problems.push("hash navigation left chart=price in the URL with its chart hidden");
   await page.goto(url + "?tab=charts&chart=price&lens=sub", { waitUntil: "load" });
-  if (new URL(page.url()).searchParams.get("chart") === "price" || await page.locator("#ch-price").isVisible()) problems.push("an explicit monthly-plan link retained the API price chart");
+  if (new URL(page.url()).searchParams.get("chart") === "price" || await page.locator("#ch-price").isVisible() || !await page.locator("#ch-effcost").isVisible()) problems.push("an explicit monthly-plan link did not fall back to cost by effort");
   await page.click("#t-bench");
   if (await page.locator("#rankview").count()) await page.click("#rankview");
   const benchmarkBar = p => p.locator('#benchhost [data-bench-bars="aaii"] svg');
@@ -589,7 +617,7 @@ try {
     try {
       const p = await ctx.newPage();
       p.on("pageerror", e => bad(`pageerror: ${e.message}`));
-      await p.goto(url, { waitUntil: "load" });
+      await p.goto(url+"?tab=board", { waitUntil: "load" });
       const pair = await p.evaluate(() => {
         const vis = [...document.querySelectorAll("#board tbody tr[data-m]")].map(r => byName[r.dataset.m]).filter(Boolean);
         return vis.filter(m => val(m, "aaii") != null && effRowsAll(m).some(r => r.cost > 0) && effRowsAll(m).some(r => r.ttft > 0)).slice(0, 2).map(m => m.name);
@@ -599,33 +627,33 @@ try {
         const sameSet = (a, b) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
         for (const n of pair) await p.locator(`#board tr[data-m="${n}"] .comparecheck`).check();
         await p.click("#t-quad");
-        const hasSel = (await p.locator("#chartselect").count()) > 0;
-        if (hasSel) await p.selectOption("#chartselect", "index");
+        const hasSel = (await p.locator("#chartlinks").count()) > 0;
+        if (hasSel) await selectChart(p, "index");
         const idxModels = await p.locator("#c-index svg .barlab title").evaluateAll(ts => ts.map(t => t.textContent));
         if (!sameSet(idxModels, pair)) bad(`Compare Index plotted ${idxModels.length} models instead of explicit pair ${JSON.stringify(pair)}`);
         for (const [id, host] of [["effcost", "#c-effcost"], ["efflat", "#c-efflat"]]) {
-          if (hasSel) await p.selectOption("#chartselect", id);
+          if (hasSel) await selectChart(p, id);
           const series = await p.locator(`${host} .effg`).evaluateAll(gs => gs.map(g => g.dataset.m));
           if (!sameSet(series, pair)) bad(`${id} plotted ${series.length} models instead of explicit pair ${JSON.stringify(pair)}`);
         }
-        await p.click('#lens [data-v="api"]');
-        if (hasSel) await p.selectOption("#chartselect", "price");
+        await p.click("#pricing-tool");
+        if (hasSel) await selectChart(p, "price");
         else await p.evaluate(() => { secGo("price"); syncURL(); });
         await p.selectOption("#xaxis", "costTask");
         await p.selectOption("#yaxis", "webdev");
         await p.reload({ waitUntil: "load" });
         const afterX = await p.inputValue("#xaxis"), afterY = await p.inputValue("#yaxis");
         if (afterX !== "costTask" || afterY !== "webdev") bad(`refresh lost custom price axes (got x=${afterX}, y=${afterY})`);
-        if (hasSel && ((await p.inputValue("#chartselect")) !== "price" || !(await p.locator("#ch-price").isVisible()))) bad("refresh did not keep the price chart active");
+        if (hasSel && ((await p.locator("[data-chart=price]").getAttribute("aria-current")) !== "page" || !(await p.locator("#ch-price").isVisible()))) bad("refresh did not keep the price chart active");
         const plot = await p.evaluate(() => {
           const measured = [...compared].filter(n => val(byName[n], "costTask") > 0 && val(byName[n], "webdev") != null);
           const absent = [...compared].filter(n => !measured.includes(n));
           const ticks = [...document.querySelectorAll('#quad text.axlab[text-anchor="end"]')].map(t => t.textContent);
-          return { missing: absent.filter(n => !document.querySelector("#chartmissing").innerText.includes(n)),
+          return { missing: absent.filter(n => !document.querySelector("#chartmissing").title.includes(n)),
             duplicateTicks: ticks.length !== new Set(ticks).size, expected: measured.length, plotted: document.querySelectorAll("#quad circle.pt").length };
         });
         if (plot.missing.length || plot.duplicateTicks || plot.expected !== plot.plotted) bad(`narrow chart is misleading: ${JSON.stringify(plot)}`);
-        if (hasSel) await p.selectOption("#chartselect", "index");
+        if (hasSel) await selectChart(p, "index");
         else await p.evaluate(() => secGo("index"));
         const afterIdx = await p.locator("#c-index svg .barlab title").evaluateAll(ts => ts.map(t => t.textContent));
         if (!sameSet(afterIdx, pair)) bad(`refresh lost compared models on Compare Index (${afterIdx.length} models)`);
@@ -640,7 +668,8 @@ try {
       });
       if (mixed) {
         await p.goto(url + `?tab=charts&chart=effcost&models=${mixed.join(",")}`);
-        await p.click("#effpicked .pchip");
+        await p.fill("#effq",await p.evaluate(()=>[...state.effSel][0]));
+        await p.locator("#efflist button[aria-pressed=true]").first().click();
         if (new URL(p.url()).searchParams.get("models") !== mixed[1]) bad("removing the last effort series dropped a model without effort data");
         await p.reload(); await p.click("#t-bench");
         if (await p.locator("#heatmap tbody tr").count() !== 1) bad("non-effort pick did not survive reload");
@@ -656,51 +685,45 @@ try {
     try {
       const p = await ctx.newPage();
       p.on("pageerror", e => bad(`pageerror: ${e.message}`));
-      await p.goto(url, { waitUntil: "load" });
+      await p.goto(url+"?tab=board", { waitUntil: "load" });
       await p.click("#t-quad");
-      const hasSel = (await p.locator("#chartselect").count()) > 0;
-      const pickChart = async id => hasSel ? p.selectOption("#chartselect", id) : p.evaluate(k => secGo(k), id);
-      await pickChart("tasktokens");
-      const fullSnap = await p.evaluate(() => {
-        const c = AA_TASK_CHARTS.find(x => x.id === "tasktokens");
-        return AA_TASK_SNAPSHOT.rows.filter(r => r.intelligenceIndex != null && Number.isFinite(c.get(r)) && c.get(r) > 0).length;
-      });
-      const unfilteredListed = await p.locator("#viewmodels li").count();
-      const unfilteredDots = await p.locator("#c-tasktokens svg circle.pt").count();
-      if (unfilteredListed !== fullSnap || !unfilteredDots) bad(`unfiltered tasktokens plotted ${unfilteredListed} variants (dots=${unfilteredDots}), expected full snapshot ${fullSnap}`);
+      const count = () => p.locator("#c-tasktokens svg circle.pt").count();
+      await selectChart(p,"tasktokens");
+      const curated = await count();
+      await p.click("#show-all-models");
+      const full = await p.evaluate(() => aaTaskRows("tasktokens", "all", AA_TASK_SNAPSHOT.rows).length);
+      if (await count() !== full || full <= curated) bad("Show all did not restore the full AA task snapshot");
+      await p.click(".cmpreset");
+      if (await count() !== curated) bad("Reset did not restore curated task settings");
+      await p.click("#t-board");
       if (!(await p.locator("#provsel").isVisible())) await p.click("#railtog");
       await p.selectOption("#provsel", "OpenAI");
-      const filteredListed = await p.locator("#viewmodels li").count();
-      const filteredDots = await p.locator("#c-tasktokens svg circle.pt").count();
-      const shownTask = +(await p.textContent("#shown"));
-      if (!shownTask || shownTask !== filteredListed) bad(`#shown (${shownTask}) did not match narrowed OpenAI count (${filteredListed} settings)`);
+      await selectChart(p,"tasktokens");
+      const narrowed = await count();
+      if (!narrowed || narrowed >= full) bad("Board provider filter did not narrow AA settings");
       const exactRows = p.locator("#aatask-table tbody tr");
-      const narrowed = await exactRows.count();
-      if (narrowed < shownTask || narrowed >= fullSnap) bad("exact task values did not follow provider filtering");
+      const exactCount = await exactRows.count();
       await p.selectOption("#tasktokens-effort", "high");
-      if (await exactRows.count() >= narrowed) bad("exact values did not follow published effort");
+      if (await exactRows.count() >= exactCount) bad("exact values did not follow published effort");
       await p.selectOption("#tasktokens-effort", "all");
-      await p.fill("#q", "no model matches this search");
-      if (await exactRows.count() || !(await p.isVisible("#c-tasktokens .empty"))) bad("unmatched search left task settings behind");
-      await p.fill("#q", "");
-      if (!filteredListed || filteredListed >= fullSnap || !filteredDots || filteredDots >= unfilteredDots) {
-        bad(`OpenAI board filter did not narrow tasktokens (${filteredListed}/${fullSnap} listed, ${filteredDots}/${unfilteredDots} dots)`);
+      for (const id of ["effcost", "efflat"]) {
+        await selectChart(p,id);
+        const series = await p.locator(`#c-${id} .effg`).evaluateAll(gs => gs.map(g => g.dataset.m));
+        if (!await p.evaluate(ms => ms.length && ms.every(n => byName[n]?.prov === "OpenAI"), series)) bad("provider scope did not follow the effort charts");
       }
-      for (const [id, host] of [["effcost", "#c-effcost"], ["efflat", "#c-efflat"]]) {
-        await pickChart(id);
-        const series = await p.locator(`${host} .effg`).evaluateAll(gs => gs.map(g => g.dataset.m));
-        const allMatch = await p.evaluate(ms => ms.length > 0 && ms.every(n => byName[n]?.prov === "OpenAI"), series);
-        if (!allMatch) bad(`OpenAI board filter did not narrow ${id} absent explicit picks: ${JSON.stringify(series)}`);
-      }
+      await p.click("#t-board");
       await p.selectOption("#provsel", "");
-      await pickChart("tasktokens");
-      if ((await p.locator("#viewmodels li").count()) !== fullSnap) bad("clearing board filter did not restore full AA task snapshot");
-      await pickChart("effcost");
-      const multiProv = await p.locator("#c-effcost .effg").evaluateAll(gs => new Set(gs.map(g => byName[g.dataset.m]?.prov).filter(Boolean)).size);
-      if (multiProv < 2) bad(`clearing board filter left only ${multiProv} provider(s) on effcost`);
+      await p.fill("#q", "no model matches this search");
+      await selectChart(p,"tasktokens");
+      if (await exactRows.count() || !(await p.isVisible("#c-tasktokens .empty"))) bad("unmatched search left task settings behind");
+      await p.click("#t-board");
       await p.fill("#q", "Qwen4 35B A3B");
-      await pickChart("tasktokens");
+      await selectChart(p,"tasktokens");
       if (!(await exactRows.count()) || !(await exactRows.evaluateAll(rows => rows.every(row => row.textContent.includes("Qwen4 35B A3B"))))) bad("Qwen search returned unrelated task variants");
+      await p.click("#t-board");
+      await p.fill("#q", "");
+      await selectChart(p,"tasktokens");
+      if (await count() !== curated) bad("clearing Board filters did not restore curated settings");
     } finally { await ctx.close(); }
   }
 
@@ -728,7 +751,7 @@ try {
       hl: document.querySelector(c + " .effsvg").classList.contains("hl"), on: [...document.querySelectorAll(c + " .effg.on")].map(g => g.dataset.m) }), C);
     await toChart();
     const iso = await page.evaluate(c => { const P = effUI.charts[c].P, p = P.find(p => P.every(q => q === p || Math.hypot(q.px - p.px, q.py - p.py) > 30)), r = p.r;
-      return { i: p.i, name: p.m.name, level: EFF_NAME[r.e], dd: [String(r.aaii), r.cost != null ? money(r.cost) : "—", r.speed != null ? r.speed + " tok/s" : "—", r.ttft != null ? r.ttft + " s" : "—"], url: BENCH.aaii.url, n: P.length }; }, C);
+      return { i: p.i, name: p.m.name, level: EFF_NAME[r.e], dd: [String(r.aaii), r.cost != null ? "$"+r.cost : "—", r.speed != null ? r.speed + " tok/s" : "—", r.ttft != null ? r.ttft + " s" : "—"], url: BENCH.aaii.url, n: P.length }; }, C);
     await page.waitForTimeout(400);
     const href0 = page.url();
 
@@ -850,25 +873,25 @@ try {
       const pressed = s => [...document.querySelectorAll(s)].map(b => `${b.dataset.k || b.dataset.scale || b.dataset.cmp}=${b.getAttribute("aria-pressed")}`).join(" ");
       return { tab: document.querySelector('.tab[aria-selected="true"]').dataset.p, panel: document.querySelector(".panel.on").id,
         section: under ? under.id : cards.length ? cards[0].id : null, named: state.sec,
-        picks: [...(state.effSel || [])].join("|"), chips: [...document.querySelectorAll("#effpicked .pchip")].map(b => b.dataset.m).join("|"),
+        picks: [...(state.effSel || [])].join("|"), chips: [...document.querySelectorAll("#efflist button[aria-pressed=true]")].map(b => b.dataset.m).sort().join("|"),
         hide: [...state.cmp.hideEff].sort().join(","), linear: state.cmp.linear, pareto: state.cmp.pareto, labels: state.cmp.labels,
         effort: pressed("#cmpeff .chip"), scale: pressed(".seg [data-scale]"), toggles: pressed('#cmp [data-cmp="pareto"], #cmp [data-cmp="labels"]'),
         count: document.querySelector("#effnote").textContent.split(" ")[0], search: location.search };
     });
     const same = (what, a, b, keys) => { for (const k of keys) if (a[k] !== b[k]) problems.push(`${what}: ${k} "${b[k]}" ≠ "${a[k]}"`); };
 
-    const a = await fresh(url);
+    const a = await fresh(url+"?tab=charts");
     await a.click('.tab[data-p="quad"]');
     const def = await snap(a);
     if (!/^\?tab=(charts|compare)$/.test(def.search)) problems.push(`default Compare URL should be ?tab=charts or ?tab=compare, got "${def.search}"`);
     if (def.linear || def.pareto || !def.labels || def.hide) problems.push("comparison defaults are not log scale, no Pareto line, labels on, no level hidden");
     if (await selectChart(a, "effcost")) {
-      await a.locator("#effpicked .pchip").first().click();
+      await a.locator("#efflist button[aria-pressed=true]:visible").first().click();
       const extra = await a.evaluate(() => effCands().find(m => !state.effSel.has(m.name)).name);
       await a.fill("#effq", extra.toUpperCase());
       await a.press("#effq", "Enter");
       const before = (await snap(a)).picks.split("|");
-      await a.click('#cmpgroups [data-g="open"]');
+      await a.click("#show-all-models");
       const afterBulk = (await snap(a)).picks.split("|");
       if (!before.every(n => afterBulk.includes(n)) || afterBulk.length <= before.length) problems.push("bulk-adding a group cleared or failed to extend the existing picks");
       if (!afterBulk.includes(extra)) problems.push(`case-insensitive search did not add ${extra}`);
@@ -880,8 +903,8 @@ try {
       await a.click('[data-cmp="pareto"]');
       await a.click('[data-cmp="labels"]');
 
-      await a.selectOption("#chartselect", "efflat");
-      await a.evaluate(() => effChange([...state.effSel].slice(0, -1)));
+      await selectChart(a, "efflat");
+      await a.locator("#efflist button[aria-pressed=true]:visible").first().click();
       const A = await snap(a);
       if (!/[?&]tab=(charts|compare)\b/.test(A.search)) problems.push(`URL "${A.search}" is missing tab=charts or tab=compare`);
       for (const part of ["chart=efflat", "models=", `hide=${level}`, "scale=linear", "pareto=1", "labels=0"])
@@ -924,7 +947,7 @@ try {
           await b.keyboard.type("OPEN");
           if (!(await b.locator("#efflist button").count())) problems.push("searching by provider in upper case matched nothing");
           await b.keyboard.press("Escape");
-          if (await b.inputValue("#effq") || !(await b.evaluate(() => document.querySelector("#efflist").hidden))) problems.push("Escape did not clear and close the model search");
+          if (await b.inputValue("#effq") || !(await b.locator("#efflist details[data-group=frontier]").count())) problems.push("Escape did not clear the search and restore grouped results");
         }
         await b.close();
       }
@@ -946,7 +969,7 @@ try {
     await a.close();
 
     {
-      const ph = await fresh(url, { width: 390, height: 844 });
+      const ph = await fresh(url+"?tab=board", { width: 390, height: 844 });
       await ph.evaluate(() => scrollTo(0, 1600)); await ph.waitForTimeout(200);
       const pin = await ph.evaluate(() => ({ rail: document.querySelector(".rail").getBoundingClientRect().bottom, tabs: document.querySelector(".tabs").getBoundingClientRect().top }));
       if (!(pin.rail <= 140)) problems.push(`phone: the pinned header and filters end ${Math.round(pin.rail)}px down, over 140`);
@@ -1075,8 +1098,8 @@ try {
 
     const m = await fresh(url + "?tab=charts&chart=effcost", { width: 390, height: 844 });
     if (await m.locator("#cmp").isVisible()) problems.push("phone: comparison controls are inline instead of in the sheet");
-    const n0 = await m.textContent("#ch-effcost .cmpopen .cmpn");
-    await m.click("#ch-effcost .cmpopen");
+    const n0 = await m.textContent(".chartmobile .cmpopen .cmpn");
+    await m.click(".chartmobile .cmpopen");
     const sheet = await m.evaluate(() => { const s = document.querySelector("#cmp"), r = s.getBoundingClientRect(), h = document.querySelector(".cmphead");
       return { dialog: s.getAttribute("role"), full: r.width >= innerWidth - 1 && r.height >= innerHeight - 1, expanded: document.querySelector(".cmpopen").getAttribute("aria-expanded"),
         head: getComputedStyle(h).position, reset: !!h.querySelector('[data-cmp="reset-models"]'), count: h.querySelector(".cmpn").textContent,
@@ -1085,12 +1108,12 @@ try {
     if (sheet.head !== "sticky" || !sheet.reset || sheet.count !== n0) problems.push(`phone: sheet header lacks sticky count/reset: ${JSON.stringify(sheet)}`);
     if (!(sheet.row >= 44)) problems.push(`phone: sheet rows are ${sheet.row}px tall, under 44`);
     if (!(await m.locator(".cmp.open .cmpbody > #efflist:last-child").count())) problems.push("phone: comparison model list does not follow the controls in DOM order");
-    await m.locator("#efflist button[aria-pressed='false']").first().click();
+    await m.locator("#efflist button[aria-pressed='false']:visible").first().click();
     await m.click("#cmpdone");
     const M = await snap(m);
     if (await m.locator("#cmp").isVisible()) problems.push("phone: Done did not close the sheet");
-    if (!(await m.locator("#cmp .pickadd > #efflist[hidden]").count())) problems.push("phone: closing comparison did not restore the model list to the search");
-    if (+M.count !== +n0 + 1 || await m.textContent("#ch-effcost .cmpopen .cmpn") !== String(+n0 + 1)) problems.push("phone: the Models count did not follow a pick made in the sheet");
+    if (!(await m.locator("#cmp .cmpbody > #efflist[hidden]").count())) problems.push("phone: closing comparison did not restore the model list to the search");
+    if (+M.count !== +n0 + 1 || await m.textContent(".chartmobile .cmpopen .cmpn") !== String(+n0 + 1)) problems.push("phone: the Models count did not follow a pick made in the sheet");
     if (M.named !== "effcost" || M.section !== "ch-effcost") problems.push(`phone: after the sheet the section is ${M.named} / ${M.section}, not effcost`);
     for (const pareto of [false, true]) {
       const lay = await m.evaluate(on => {
@@ -1104,6 +1127,7 @@ try {
       if (!lay.after.length) problems.push(`phone: no legend under the chart to check (pareto ${pareto})`);
       if (lay.after.length) for (const e of lay.after) if (e.top < lay.bottom - 0.5) problems.push(`phone: pinned card (bottom ${lay.bottom}) covers .${e.cls} (top ${e.top}), pareto ${pareto}`);
     }
+    await page.click("#t-board");
     for (const sel of ['#tierchips .chip[aria-pressed="true"]', '#lens button[aria-pressed="true"]', '.themesw button[aria-pressed="true"]']) {
       const el = page.locator(sel).first();
       await el.hover();
@@ -1111,7 +1135,7 @@ try {
       if (same) problems.push(`hovering pressed control ${sel} turns its text invisible against its background`);
     }
     await m.setViewportSize({ width: 360, height: 800 });
-    const row1 = await m.evaluate(() => Math.abs(document.querySelector(".brand").getBoundingClientRect().top - document.querySelector(".themesw").getBoundingClientRect().top));
+    const row1 = await m.evaluate(() => Math.abs(document.querySelector(".brand").getBoundingClientRect().top - document.querySelector(".headtools").getBoundingClientRect().top));
     if (row1 > 12) problems.push(`360px phone: theme switcher wrapped onto a second row (${Math.round(row1)}px below brand)`);
     await m.close();
   }
@@ -1125,42 +1149,28 @@ try {
     const output = process.env.SCREENSHOT_DIR;
     if (output) mkdirSync(output, { recursive: true });
     const shot = async name => { if (output) { await p.mouse.move(1, 1); await p.screenshot({ path: join(output, name + ".png") }); } };
-    const sel = p.locator("#chartselect");
+    const sel = p.locator("nav[aria-label='Charts']");
     let exportedCount = 0;
-    if (!(await sel.count()) || !(await sel.isVisible())) {
-      bad("native grouped chart selector #chartselect is missing or hidden");
+    if (!(await sel.isVisible())) {
+      bad("chart navigation is missing");
     } else {
-      if (await p.locator("#jump:visible").count()) bad("legacy #jump chart strip is still visible");
-      const meta = await sel.evaluate(s => ({
-        tag: s.tagName,
-        groups: s.querySelectorAll("optgroup").length,
-        labeled: !!(s.getAttribute("aria-label") || s.getAttribute("aria-labelledby") || document.querySelector('label[for="chartselect"]')),
-        ids: [...s.querySelectorAll("option")].map(o => o.value),
-        allEnabled: [...s.querySelectorAll("option")].every(o => !o.disabled && !o.hidden)
-      }));
-      if (meta.tag !== "SELECT" || meta.groups < 2 || !meta.labeled) bad(`#chartselect is not a labelled native grouped select: ${JSON.stringify(meta)}`);
-      const ids = meta.ids;
-      const missingIds = EXPECTED_CHARTS.filter(id => !ids.includes(id));
-      if (ids.length !== EXPECTED_CHARTS.length || missingIds.length) bad(`#chartselect chart IDs mismatch (got ${ids.length}, missing ${JSON.stringify(missingIds)})`);
-      if (!meta.allEnabled) bad("API lens left one or more #chartselect options hidden or disabled");
-      await sel.focus();
-      if (await p.evaluate(() => document.activeElement?.id !== "chartselect")) bad("#chartselect cannot receive keyboard focus");
-      await p.click('#lens [data-v="sub"]');
-      const subState = await sel.evaluate((s, apiIds) => {
-        const opts = [...s.querySelectorAll("option")];
-        const apiHiddenOrDisabled = apiIds.every(id => { const o = opts.find(x => x.value === id); return !o || o.disabled || o.hidden; });
-        const nonApiAvailable = opts.filter(o => !apiIds.includes(o.value)).every(o => !o.disabled && !o.hidden);
-        return { apiHiddenOrDisabled, nonApiAvailable, value: s.value };
-      }, API_CHARTS);
-      if (!subState.apiHiddenOrDisabled || !subState.nonApiAvailable || API_CHARTS.includes(subState.value)) bad(`monthly-plan lens did not hide/disable API options cleanly: ${JSON.stringify(subState)}`);
-      await p.click('#lens [data-v="api"]');
+      const ids = await p.locator("[data-chart]").evaluateAll(nodes => nodes.map(a => a.dataset.chart));
+      if (ids.length !== EXPECTED_CHARTS.length || EXPECTED_CHARTS.some(id => !ids.includes(id))) bad(`chart navigation mismatch: ${ids.join(", ")}`);
+      const first = sel.locator("a").first();
+      await first.focus();
+      if (!await first.evaluate(a => document.activeElement === a)) bad("chart links cannot receive keyboard focus");
+      await first.press("Enter");
+      if (!await p.isVisible("#ch-effcost")) bad("Enter did not activate the first chart link");
+      await p.click("#pricing-tool");
+      if (!await p.locator("[data-chart]").evaluateAll((links,api)=>links.every(a=>a.hidden===api.includes(a.dataset.chart)),API_CHARTS)) bad("monthly-plan lens did not hide API chart links");
+      await p.click("#pricing-tool");
       if (await p.locator('#ch-ctx .legend i').count() !== 2 || !(await p.locator('#ch-ctx .legend').textContent()).includes('Grouped: open weights')) bad('missing ownership key for grouped context bars');
-      await p.selectOption("#chartselect", "efflevel");
-      if (!(await p.evaluate(() => { state.effLv = "max"; renderCharts(MODELS.filter(m => m.name === "Gemini 4 Neon")); const ok = state.effLv !== "max" && document.querySelector("#viewmodels").textContent.includes("Gemini 4 Neon"); renderCharts(filtered()); return ok; }))) bad("same-effort sidebar failed to follow available-level fallback");
+      await selectChart(p, "efflevel");
+      if (!(await p.evaluate(() => { state.effLv = "max"; renderCharts(MODELS.filter(m => m.name === "Gemini 4 Neon")); const ok = state.effLv !== "max" && !!document.querySelector("#c-efflevel svg"); renderCharts(filtered()); return ok; }))) bad("same-effort sidebar failed to follow available-level fallback");
       for (const theme of ["light", "dark"]) {
         await p.click(`.themesw [data-t="${theme}"]`);
         for (const id of ids) {
-          await p.selectOption("#chartselect", id);
+          await selectChart(p, id);
           if ((await p.locator('#chartstage > .card:visible').count()) !== 1 || !(await p.locator("#ch-" + id).isVisible())) bad(`${id}: not the sole active panel`);
           const grid = await p.locator(`#ch-${id} .gridline`).evaluateAll(ls => ls.every(l => l.getAttribute("y1") === l.getAttribute("y2") && getComputedStyle(l).strokeDasharray !== "none"));
           if (!grid) bad(`${id}: a gridline is vertical or solid`);
@@ -1185,14 +1195,14 @@ try {
           if (generated.id !== id || generated.type !== "image/png" || generated.size < 3000 || generated.width < 640 || generated.height < 300 || generated.different < 1000 || generated.plotPixels < 200 || generated.bg.join() !== bg.join()) bad(`${theme}/${id}: invalid or blank PNG ${JSON.stringify(generated)}`);
           if (!generated.text.includes("Frontier Board") || !generated.text.includes(ASOF)) bad(`${id}: PNG omitted its snapshot footer`);
         }
-        await p.selectOption("#chartselect", "effcost");
+        await selectChart(p, "effcost");
         const [download] = await Promise.all([p.waitForEvent("download"), p.click("#download-chart")]);
         const chunks = []; for await (const b of await download.createReadStream()) chunks.push(b); const png = Buffer.concat(chunks);
         if (png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" || download.suggestedFilename() !== `frontier-board-effcost-${theme}.png`) bad("Download PNG did not download the active chart with its theme");
         if (output) writeFileSync(join(output, `export-desktop-${theme}.png`), png);
         await p.waitForFunction(() => !document.querySelector("#download-chart").disabled);
         await shot(`desktop-effort-${theme}`);
-        await p.selectOption("#chartselect", "index"); await shot(`desktop-index-${theme}`);
+        await selectChart(p, "index"); await shot(`desktop-index-${theme}`);
       }
       exportedCount = ids.length;
       const colours = await p.evaluate(() => {
@@ -1206,7 +1216,7 @@ try {
       await p.waitForTimeout(250);
       for (const theme of ["light", "dark"]) {
         await p.click(`.themesw [data-t="${theme}"]`);
-        await p.selectOption("#chartselect", "effcost");
+        await selectChart(p, "effcost");
         await p.evaluate(() => { state.cmp.pareto = true; renderEffLines(); });
         const legend = await p.evaluate(async () => {
           const expected = [...document.querySelectorAll("#c-effcost .effnums li")].map(e => e.textContent.trim()), written = [];
@@ -1217,11 +1227,11 @@ try {
         const fits = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector("#chartstage").getBoundingClientRect().right <= innerWidth);
         if (!fits) bad(`${theme}: phone chart workspace overflows`);
         await shot(`phone-effort-${theme}`);
-        await p.click("#ch-effcost .cmpopen"); await shot(`phone-models-${theme}`);
+        await p.click(".chartmobile .cmpopen"); await shot(`phone-models-${theme}`);
         await p.keyboard.press("Escape");
         if (await p.locator("#cmp").isVisible()) bad("Escape did not close the model sheet");
       }
-      await p.evaluate(() => { state.q = "no-such-model"; secGo("index"); });
+      await p.evaluate(() => { effChange([],true); secGo("index"); });
       if (!(await p.locator("#c-index .empty").isVisible())) bad("the empty-chart regression did not produce an empty filtered chart");
       const empty = await p.evaluate(async () => { const r = await chartPNG(); return { id: r.id, size: r.blob.size }; });
       if (empty.id !== "index" || empty.size < 1000) bad("empty chart export failed");

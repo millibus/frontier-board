@@ -36,8 +36,13 @@ const problems = [], stats = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on("pageerror", e => problems.push(e.message));
+  const selectChart = async id => {
+    const link = page.locator(`[data-chart="${id}"]`);
+    if (!(await link.isVisible())) await page.click("#chartmore summary");
+    await link.click();
+  };
   const base = pathToFileURL(join(root, "index.html")).href;
-  await page.goto(base + "?tab=charts&lens=api&chart=tasktokens");
+  await page.goto(base + "?tab=charts&lens=api&chart=tasktokens&models=all");
   assert.equal(await page.locator("#aatask-table tbody tr").count(), source.rows.length);
 
   const metrics = {
@@ -47,8 +52,8 @@ try {
     tasktotal: r => r.intelligenceIndexCost?.total
   };
   for (const [id, valueOf] of Object.entries(metrics)) {
-    assert.equal(await page.locator(`#chartselect option[value=${id}]`).count(), 1, id);
-    await page.selectOption("#chartselect", id);
+    assert.equal(await page.locator(`[data-chart="${id}"]`).count(), 1, id);
+    await selectChart(id);
     assert(await page.isVisible(`#ch-${id}`));
     assert.equal(await page.locator(`#c-${id} svg`).count(), 1);
     assert.equal(await page.evaluate(id => secOK(id), id), true);
@@ -73,7 +78,7 @@ try {
       await page.selectOption(`#${id}-effort`, eff);
       const n = source.rows.filter(r => r.effort?.slug === eff && positive(r)).length;
       assert((await page.locator(`#${id}-count`).textContent()).startsWith(`${n} of `));
-      if (n > 0) assert.equal(await page.locator("#viewmodels li").count(), n);
+      if (n > 0) assert.equal(await page.evaluate(id=>aaTaskRows(id,state.taskEffort).length,id), n);
     }
     await page.selectOption(`#${id}-effort`, "all");
     await page.click("#taskbars");
@@ -154,10 +159,10 @@ try {
     for (const id of Object.keys(metrics)) assert.deepEqual(await rendered(id), expectedPairs(id), `${id} plotted points differ from source (board mutated: ${mutate})`);
   }
 
-  await page.goto(base + "?tab=charts&chart=taskcost");
-  await page.selectOption("#chartselect", "effcost");
+  await page.goto(base + "?tab=charts&chart=taskcost&models=all");
+  await selectChart("effcost");
   await page.click('[data-cmp="reset-view"]');
-  await page.selectOption("#chartselect", "taskcost");
+  await selectChart("taskcost");
   await page.click("#tasklinear");
   assert.equal(await page.getAttribute("#tasklinear", "aria-pressed"), "true");
   await page.click("#taskpareto");
@@ -173,11 +178,11 @@ try {
   await page.reload();
   assert.deepEqual(await page.locator("#c-taskcost .taskrow").evaluateAll(rows => rows.map(r => +r.dataset.high)), costs);
   await page.selectOption("#taskcost-effort", "persistent");
-  await page.selectOption("#chartselect", "tasktime");
+  await selectChart("tasktime");
   assert.equal(await page.locator("#c-tasktime .taskrow").count(), source.rows.filter(r => r.effort?.slug === "persistent" && metrics.tasktime(r) != null).length);
   await page.goto(base + "?tab=charts&chart=tasktotal");
   assert(await page.locator("#ch-tasktotal").isVisible(), "total-cost deep link did not select API lens");
-  await page.selectOption("#chartselect", "tasktime");
+  await selectChart("tasktime");
   for (const theme of ["dark", "light"]) {
     await page.click(`.themesw button[data-t="${theme}"]`);
     if (process.env.AA_SCREENSHOTS) {
@@ -186,14 +191,14 @@ try {
     }
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(base + "?tab=charts&chart=tasktokens");
+  await page.goto(base + "?tab=charts&chart=tasktokens&models=all");
   assert(await page.locator("#ch-tasktokens").isVisible());
   for (const id of ["tasktokens", "tasktime"]) {
-    await page.selectOption("#chartselect", id);
+    await selectChart(id);
     const box = await page.locator(`#c-${id} svg`).boundingBox();
     assert(box.width > 200 && box.x + box.width <= 391, `${id} overflows phone`);
   }
-  await page.selectOption("#chartselect", "tasktokens");
+  await selectChart("tasktokens");
   await page.click("#taskbars");
   await page.click("#taskgroup");
   const exportSize = await page.evaluate(async () => {
