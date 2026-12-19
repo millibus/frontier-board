@@ -124,6 +124,18 @@ try {
     await nav.click("#t-quad");
     if (JSON.stringify(await picks()) !== JSON.stringify(defaults)) problems.push("clearing Table search after reload did not restore the default chart scope");
 
+    await nav.click("#t-board");
+    await nav.fill("#q", "OpenAI");
+    await nav.click("#t-quad");
+    await nav.click("#t-board");
+    await nav.fill("#q", "Claude");
+    const linked = await nav.waitForFunction(() => {
+      const m = new URL(document.querySelector("#chartlinks a").href).searchParams.get("models") || "";
+      return m.includes("claude") && !m.includes("gpt");
+    }, null, { timeout: 3000 }).then(() => true, () => false);
+    if (!linked) problems.push("chart links kept a stale Table search for new-tab opens");
+    await nav.fill("#q", "");
+
     const hidden = await nav.evaluate(() => EFF_ORDER.join(","));
     for (const [chart, host] of [["efflevel", "#c-efflevel"], ["speedq", "#c-speedq"], ["price", "#quad"], ["ppp", "#ppp"]]) {
       await nav.goto(url + "?chart=" + chart + "&lens=api&hide=" + hidden);
