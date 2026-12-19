@@ -51,7 +51,6 @@ try {
   const tabs = page.locator(".tabs[role=tablist] .tab:visible");
   const expectedTabs = [
     ["t-board", "Table"],
-    ["t-quad", "Charts"],
     ["t-subs", "Plans"],
     ["t-bench", "Benchmarks"]
   ];
@@ -67,10 +66,11 @@ try {
         && panel.getAttribute("aria-labelledby") === t.id;
     })
   }), expectedTabs);
-  if (!tabCheck.wired) problems.push(`primary tabs do not match four-view contract: ${JSON.stringify(tabCheck.items)}`);
+  if (!tabCheck.wired) problems.push(`primary tabs do not match Table, Plans and Benchmarks: ${JSON.stringify(tabCheck.items)}`);
   if (await page.locator("#t-src:visible").count()) problems.push("Sources still appears as a visible primary tab (#t-src)");
+  if (!await page.isVisible('#t-board[tabindex="0"]') || await page.locator('.tabs [aria-selected="true"]').count()) problems.push("chart landing page needs a keyboard entry to the unselected view tabs");
   await page.locator("#t-board").focus();
-  for (const [key, id] of [["ArrowRight", "quad"], ["End", "bench"], ["Home", "board"]]) {
+  for (const [key, id] of [["ArrowRight", "subs"], ["End", "bench"], ["Home", "board"]]) {
     await page.keyboard.press(key);
     const active = await page.evaluate(id => {
       const t = document.getElementById("t-" + id);
@@ -93,6 +93,13 @@ try {
   {
     const nav = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await nav.goto(url);
+    await nav.setViewportSize({ width: 1071, height: 900 });
+    if (await nav.locator(".chartnav, .tabs").evaluateAll(rows => rows.some(r => r.scrollWidth > r.clientWidth))) problems.push("header clips navigation at 1071px");
+    await nav.setViewportSize({ width: 1440, height: 900 });
+    await selectChart(nav, "ctx");
+    await nav.click("#foot-src");
+    await nav.click("#src-back");
+    if (!await nav.isVisible("#ch-ctx") || !await nav.isVisible("#foot-src:focus")) problems.push("Sources did not return to the active chart and restore focus");
     for (const [tab, param] of [["board", "board"], ["subs", "subscriptions"], ["bench", "benchmarks"]]) {
       await nav.click("#t-" + tab);
       await nav.reload();
@@ -101,11 +108,11 @@ try {
       }
     }
     const picks = () => nav.locator('#efflist button[aria-pressed="true"]').evaluateAll(rows => rows.map(row => row.dataset.m));
-    await nav.click("#t-quad");
+    await selectChart(nav, "effcost");
     const defaults = await picks();
     await nav.click("#t-board");
     await nav.fill("#q", "OpenAI");
-    await nav.click("#t-quad");
+    await selectChart(nav, "effcost");
     const narrowed = await picks();
     if (!narrowed.length || narrowed.length >= defaults.length || !new URL(nav.url()).searchParams.get("models")) {
       problems.push("Table search did not write the narrowed chart selection to the URL");
@@ -115,18 +122,18 @@ try {
       problems.push("chart Reset did not restore the twelve defaults with a Table search active");
     }
     await nav.click("#t-board");
-    await nav.click("#t-quad");
+    await selectChart(nav, "effcost");
     await nav.reload();
     if (JSON.stringify(await picks()) !== JSON.stringify(narrowed)) problems.push("filtered chart selection changed on reload");
 
     await nav.click("#t-board");
     await nav.fill("#q", "");
-    await nav.click("#t-quad");
+    await selectChart(nav, "effcost");
     if (JSON.stringify(await picks()) !== JSON.stringify(defaults)) problems.push("clearing Table search after reload did not restore the default chart scope");
 
     await nav.click("#t-board");
     await nav.fill("#q", "OpenAI");
-    await nav.click("#t-quad");
+    await selectChart(nav, "effcost");
     await nav.click("#t-board");
     await nav.fill("#q", "Claude");
     const linked = await nav.waitForFunction(() => {
@@ -450,11 +457,12 @@ try {
   if (!(await page.locator("#board .detbox").count())) problems.push("clicking a row did not open its detail panel");
 
   for (const t of ["quad", "subs", "bench", "board"]) {
-    await page.click(`.tab[data-p="${t}"]`);
+    if (t === "quad") await selectChart(page, "effcost");
+    else await page.click(`.tab[data-p="${t}"]`);
     const on = await page.locator(`#p-${t}.on`).count();
     if (!on) problems.push(`tab ${t} did not open`);
   }
-  if (!(await page.locator("#c-effcost svg").count())) problems.push("Compare tab rendered no cost by effort chart");
+  if (!(await page.locator("#c-effcost svg").count())) problems.push("Chart workspace rendered no cost by effort chart");
   if (await page.locator('#caveats, #caveats-h, a[href="#caveats-h"], .warnbox').count() || /caveats/i.test(await page.textContent("#foot-src"))) problems.push("Caveats still appear in the UI");
   if (!(await page.locator("#planlist .srccard").count())) problems.push("Sources view rendered no subscription plan sources");
   const sourceCount = await page.evaluate(() => Object.keys(BENCH).length);
@@ -604,7 +612,7 @@ try {
     if (!tied) bad("the API Board's value pick did not prefer the higher Index at equal prices");
     const coding = await page.locator("#picks .pick").filter({ hasText: "Coding & agents" }).getAttribute("title");
     if (!coding || /vendor-run/i.test(coding)) bad("the API Board's Coding & agents tooltip misstates provenance");
-    await page.click('.tab[data-p="quad"]');
+    await selectChart(page, "effcost");
     if (await page.locator("#chartlinks").count()) {
       for (const c of ["price", "blend", "ppp"]) {
         await selectChart(page, c);
@@ -634,7 +642,7 @@ try {
 
   const svgScale = svg => svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.click("#t-quad");
+  await selectChart(page, "effcost");
   await page.click("#show-all-models");
   const ctxSelected = await selectChart(page, "ctx");
   const ctxGrp = await page.evaluate(() => {
@@ -700,7 +708,9 @@ try {
       else {
         const sameSet = (a, b) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
         for (const n of pair) await p.locator(`#board tr[data-m="${n}"] .comparecheck`).check();
-        await p.click("#t-quad");
+        await p.click("#jumpcompare");
+        await p.click("#opencharts");
+        if (!await p.isVisible("#p-quad.on:focus")) bad("View charts did not focus the chart workspace");
         const hasSel = (await p.locator("#chartlinks").count()) > 0;
         if (hasSel) await selectChart(p, "index");
         const idxModels = await p.locator("#c-index svg .barlab title").evaluateAll(ts => ts.map(t => t.textContent));
@@ -760,7 +770,6 @@ try {
       const p = await ctx.newPage();
       p.on("pageerror", e => bad(`pageerror: ${e.message}`));
       await p.goto(url+"?tab=board", { waitUntil: "load" });
-      await p.click("#t-quad");
       const count = () => p.locator("#c-tasktokens svg circle.pt").count();
       await selectChart(p,"tasktokens");
       const curated = await count();
@@ -805,7 +814,7 @@ try {
     const bad = m => problems.push("effort lines: " + m);
     const C = "#c-effcost", vp = page.viewportSize();
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.click('.tab[data-p="quad"]');
+    await selectChart(page, "effcost");
     await page.waitForTimeout(300);
     let effReady = true;
     for (const id of ["efflat", "effcost"]) {
@@ -945,7 +954,7 @@ try {
       const cards = [...document.querySelectorAll("#p-quad .card[id^='ch-']")].filter(c => c.getClientRects().length);
       const under = cards.filter(c => c.getBoundingClientRect().top <= bars + 16).pop();
       const pressed = s => [...document.querySelectorAll(s)].map(b => `${b.dataset.k || b.dataset.scale || b.dataset.cmp}=${b.getAttribute("aria-pressed")}`).join(" ");
-      return { tab: document.querySelector('.tab[aria-selected="true"]').dataset.p, panel: document.querySelector(".panel.on").id,
+      return { tab: document.documentElement.dataset.tab, panel: document.querySelector(".panel.on").id,
         section: under ? under.id : cards.length ? cards[0].id : null, named: state.sec,
         picks: [...(state.effSel || [])].join("|"), chips: [...document.querySelectorAll("#efflist button[aria-pressed=true]")].map(b => b.dataset.m).sort().join("|"),
         hide: [...state.cmp.hideEff].sort().join(","), linear: state.cmp.linear, pareto: state.cmp.pareto, labels: state.cmp.labels,
@@ -955,7 +964,6 @@ try {
     const same = (what, a, b, keys) => { for (const k of keys) if (a[k] !== b[k]) problems.push(`${what}: ${k} "${b[k]}" ≠ "${a[k]}"`); };
 
     const a = await fresh(url+"?tab=charts");
-    await a.click('.tab[data-p="quad"]');
     const def = await snap(a);
     if (!/^\?tab=(charts|compare)$/.test(def.search)) problems.push(`default Compare URL should be ?tab=charts or ?tab=compare, got "${def.search}"`);
     if (def.linear || def.pareto || !def.labels || def.hide) problems.push("comparison defaults are not log scale, no Pareto line, labels on, no level hidden");

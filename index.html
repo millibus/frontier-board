@@ -768,7 +768,6 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 #morelinks{position:absolute;top:100%;right:0;min-width:175px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px;box-shadow:var(--shadow);max-height:65dvh;overflow:auto}
 .tabs{border-inline-start:1px solid var(--line);padding-inline-start:8px;margin-inline-start:auto;margin-right:0}
 .top .tab{font-size:12px;padding:8px 7px}
-html[data-tab="quad"] #t-quad{color:var(--ink-2);border-bottom-color:transparent}
 .headtools > button,.themesw button{min-width:29px;min-height:29px;padding:3px;border-radius:5px}
 .headtools > button{background:var(--surface-2);border:1px solid var(--line);color:var(--ink);cursor:pointer}
 .headtools > button[aria-pressed="true"]{color:var(--surface);background:var(--ink)}
@@ -837,7 +836,7 @@ html[data-tab="quad"] .foot-in{padding-top:7px;flex-direction:row;justify-conten
   .chartaside .picklist{overflow:auto;min-height:0}
   .cmpbody .pickadd{display:contents}
 }
-@media(max-width:1070px){
+@media(max-width:1150px){
   .top-in{flex-wrap:wrap;gap:2px 10px;padding-block:6px}
   .headtools{margin-left:auto}
   .chartnav{order:2;flex:1 1 calc(100% - 75px)}
@@ -876,7 +875,6 @@ html[data-tab="quad"] .foot-in{padding-top:7px;flex-direction:row;justify-conten
     <details id="chartmore"><summary>More</summary><nav id="morelinks" aria-label="More charts"></nav></details>
     <div class="tabs" role="tablist" aria-label="Views">
       <button type="button" class="tab" role="tab" id="t-board" aria-controls="p-board" data-p="board" aria-selected="true" tabindex="0">Table</button>
-      <button type="button" class="tab" role="tab" id="t-quad" aria-controls="p-quad" data-p="quad" aria-selected="false" tabindex="-1">Charts</button>
       <button type="button" class="tab" role="tab" id="t-subs" aria-controls="p-subs" data-p="subs" aria-selected="false" tabindex="-1">Plans</button>
       <button type="button" class="tab" role="tab" id="t-bench" aria-controls="p-bench" data-p="bench" aria-selected="false" tabindex="-1">Benchmarks</button>
 
@@ -1008,7 +1006,7 @@ html[data-tab="quad"] .foot-in{padding-top:7px;flex-direction:row;justify-conten
       <div class="sb-grid" id="sbgrid"></div></div></div>
   </section>
 
-  <section class="panel" id="p-quad" role="tabpanel" aria-labelledby="t-quad">
+  <section class="panel" id="p-quad" aria-label="Charts" tabindex="-1">
     <div class="chartmobile"><button type="button" class="chip cmpopen" aria-haspopup="dialog" aria-expanded="false" aria-controls="cmp">Models <b class="cmpn"></b></button></div>
     <div id="chartmissing" role="status" hidden></div>
 
@@ -2462,7 +2460,7 @@ function toggleComparison(open){
 }
 $("#comparetog").onclick=()=>toggleComparison($("#comparison").hidden);
 $("#jumpcompare").onclick=()=>{ toggleComparison(true); $("#comparetog").focus({preventScroll:true}); scrollTo(0,0); };
-$("#opencharts").onclick=()=>{ $("#t-quad").click(); $("#t-quad").focus(); };
+$("#opencharts").onclick=()=>{ showChart(state.sec||DEFAULT_CHART); $("#p-quad").focus({preventScroll:true}); };
 $("#editset").onclick=()=>{ $("#t-board").click(); $("#jumpcompare").click(); };
 $("#unpinset").onclick=()=>{ cmpResetModels(); $("#q").focus({preventScroll:true}); };
 $("#comparelimit").onchange=()=>{ render(); syncURL(); };
@@ -4039,11 +4037,11 @@ function setTab(p){
   if(p!=="src") state.prevTab=p;
   document.documentElement.dataset.tab=p;
   const prev=state.prevTab||"quad";
-  $$(".tab").forEach(x=>{ x.setAttribute("aria-selected",x.dataset.p===p); x.tabIndex=x.dataset.p===prev?0:-1; });
+  $$(".tab").forEach(x=>{ x.setAttribute("aria-selected",x.dataset.p===p); x.tabIndex=x.dataset.p===(prev==="quad"?"board":prev)?0:-1; });
   $$(".panel").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));
   if(p==="src"){
     $("#foot-src").setAttribute("aria-current","page");
-    $("#src-back").textContent=`← Back to ${$("#t-"+prev).textContent}`;
+    $("#src-back").textContent=`← Back to ${prev==="quad"?"Charts":$("#t-"+prev).textContent}`;
   }else $("#foot-src").removeAttribute("aria-current");
   syncChartLinks(state.sec||DEFAULT_CHART);
   stickyOffsets();
@@ -4058,7 +4056,7 @@ function openSources(trigger){
 $("#src-back").onclick=()=>{
   const prev=state.prevTab||"quad", ret=state.srcReturn;
   setTab(prev); render(); syncURL(); scrollTo(0,state.srcScrollY||0);
-  (ret?.getClientRects().length?ret:$("#t-"+prev)).focus({preventScroll:true});
+  (ret?.getClientRects().length?ret:prev==="quad"?$("#p-quad"):$("#t-"+prev)).focus({preventScroll:true});
 };
 $(".tabs").addEventListener("keydown",e=>{
   const ts=$$(".tab"), i=ts.indexOf(document.activeElement); if(i<0) return;
@@ -4083,6 +4081,11 @@ function syncChartLinks(id){
     a.hidden=$("#ch-"+a.dataset.chart).dataset.lens==="api"&&state.lens!=="api";
     if(active) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
   });
+}
+function showChart(id){
+  cmpSheet.hide(); sbSheet.hide();
+  if(curTab()!=="quad"){setTab("quad"); state.sec=id; render();}
+  secGo(id); syncURL();
 }
 function chartInit(){
   const panel=$("#p-quad"), work=document.createElement("div");
@@ -4143,8 +4146,7 @@ function chartInit(){
       e.preventDefault();
       const more=$("#chartmore"), inMenu=more.contains(a);
       if(inMenu){more.open=false; $("summary",more).focus({preventScroll:true});}
-      if(curTab()!=="quad"){setTab("quad"); state.sec=id; render();}
-      secGo(id); syncURL();
+      showChart(id);
     };
     $(i<5?"#chartlinks":"#morelinks").append(a);
   });
