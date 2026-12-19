@@ -4,6 +4,8 @@ The full project rules are in `CLAUDE.md`. Read it before reviewing or editing a
 
 Everything the site serves is in `index.html` (HTML, CSS, JS and the data blocks `ASOF`, `BENCH`, `MODELS`, `EFFORT`, `PRICES`, `PLAN_ASOF`, `PLAN_FAMILIES`, `PLANS`, `CHANGELOG`, `CAVEATS`). There is no build step and there are no dependencies. `scripts/` holds dev-only checks.
 
+A bare URL opens the chart workspace on cost versus intelligence by effort. The Models rail starts with the top 12 frontier models by Index, and selections are shared across charts through the URL. Table, Plans and Benchmarks remain in the header. Sources and methodology are in the footer.
+
 ## Review guidelines
 
 Flag these as P1 (they break the board's sourcing rules or the page):
@@ -37,7 +39,7 @@ Don't flag:
 
 ```
 node scripts/check-data.mjs    # data consistency, no dependencies
-node scripts/smoke.mjs         # four tabs, footer Sources view, comparison charts, pricing and exports
+node scripts/smoke.mjs         # chart workspace, Table, Plans, Benchmarks, Sources, pricing and exports
 node scripts/test-aa-tasks.mjs # AA snapshot integrity and chart source parity
 ```
 

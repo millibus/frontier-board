@@ -4,10 +4,10 @@ Frontier Board — single-page LLM board built around subscriptions: what each m
 
 ## Views
 
-- **Overview** — sort the rankings, switch pricing and check models to compare across searches.
-- **Compare** — picks follow you across charts and into Benchmarks. Clear them to use filters. Effort charts start with a preset; task charts start with the full AA snapshot. In **Task workload**, switch between scatterplots and bars, group settings by model or rank them individually. Choose API pricing for weighted cost per task and total evaluation cost.
-- **Subscriptions** — find the highest measured Index per product within a budget, or compare up to four tiers from All plans.
-- **Benchmarks** — explore the heatmap or switch to individual rankings. Sources and change history remain accessible outside the primary navigation.
+- **Charts** opens on cost versus intelligence by effort, with the 12 highest-Index frontier models selected. Use the Models rail to change the selection or effort levels, and open More for additional views. Show all includes the full AA task snapshot in the task charts. API pricing exposes the API cost charts.
+- **Table** shows sortable rankings and lets you select models for charts and benchmarks.
+- **Plans** shows the highest measured Index per product within a budget and compares up to four tiers.
+- **Benchmarks** offers a heatmap and individual rankings. Sources and change history are in the footer.
 
 Links preserve model picks, comparison metrics and chart axes. Context groups use exact token capacities, not rounded labels.
 
@@ -15,7 +15,7 @@ Links preserve model picks, comparison metrics and chart axes. Context groups us
 
 `node scripts/check-data.mjs` validates the data blocks (no dependencies). `node scripts/smoke.mjs` exercises the interface in headless Chromium. `node scripts/test-aa-tasks.mjs` checks the AA snapshot and chart values against the source. The browser tests use playwright-core. All three run in GitHub Actions on every pull request and push to `main` (`.github/workflows/checks.yml`). The site does not load these scripts.
 
-The smoke test also exercises the chart selector, shared comparison URLs, independent **Reset models** / **Reset view** controls, mobile model sheet, and native PNG export for every chart in both themes. It uses an existing Chrome installation; never run `playwright install`. Set `CHROMIUM_PATH` if needed. To save desktop/phone light/dark review screenshots and sample PNG downloads locally:
+The smoke test also exercises chart links and the More menu, shared comparison URLs, independent **Reset models** / **Reset view** controls, mobile model sheet, and native PNG export for every chart in both themes. It uses an existing Chrome installation; never run `playwright install`. Set `CHROMIUM_PATH` if needed. To save desktop/phone light/dark review screenshots and sample PNG downloads locally:
 
 ```sh
 SCREENSHOT_DIR=.artifacts/chart-review node scripts/smoke.mjs

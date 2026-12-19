@@ -2,9 +2,11 @@
 
 Single-page LLM board built around subscriptions: what a monthly plan costs, which models it includes, and how those models score. Published with GitHub Pages from `main` (root) at https://millibus.github.io/frontier-board/. Everything the site serves lives in `index.html` (HTML, CSS, JS, data). There is no build step and no dependencies. `.nojekyll` must stay. `scripts/` holds dev-only checks and `.github/workflows/checks.yml` runs them in CI; neither is loaded by the page.
 
+A bare URL opens the chart workspace on cost versus intelligence by effort. The Models rail starts with the top 12 frontier models by Index, and selections are shared across charts through the URL. Table, Plans and Benchmarks remain in the header. Sources and methodology are in the footer.
+
 ## Data blocks (inside the `<script>` in index.html)
 
-- `ASOF` / `ASOF_NOTE`: snapshot date shown in the header. Bump on every update. `ASOF` must equal the newest `CHANGELOG` date. If an update only corrects text, say so in `ASOF_NOTE` ("Corrections only … data last refreshed …").
+- `ASOF` / `ASOF_NOTE`: snapshot date shown in Sources. Bump on every update. `ASOF` must equal the newest `CHANGELOG` date. If an update only corrects text, say so in `ASOF_NOTE` ("Corrections only … data last refreshed …").
 - `BENCH`: one entry per benchmark (label, source, url, `asof`, format, `hi` = higher is better, description, optional `warn`/`arch`). Add a `BENCH` entry before using a new benchmark id, and add the id to `BENCH_ORDER`.
   - `asof` is the date of the newest data in that column, not the date the column was created. Bump it whenever you add or change a row from a newer source, e.g. a vendor's launch table or a new Artificial Analysis run. Use `"D Mon YYYY"` (optionally followed by ` · note`), or `"Mon YYYY"` / `"Mon–Mon YYYY"` (read as the last day of the last month) when the day is unknown, or `"undated"` if the source publishes no date. Anything else, including an impossible day like `31 Sep`, fails the check.
   - When a column starts mixing several vendors' tables, change `src` to "Vendor comparison tables".
@@ -43,7 +45,7 @@ Model notes, `BENCH` descriptions/warnings and `CAVEATS` go stale faster than th
 
 ## Updating the board
 
-0. The page has two pricing lenses. Subscription is the default: the Board's price column is the cheapest plan that includes each model and the API-price charts are hidden. API shows per-token prices as before. Elements marked `data-lens="api"` or `data-lens="sub"` show under that lens only.
+0. The page has two pricing lenses. Subscription is the default: the Table’s price column is the cheapest plan that includes each model and the API-price charts are hidden. API shows per-token prices as before. Elements marked `data-lens="api"` or `data-lens="sub"` show under that lens only.
 1. Research new models and independent results: Artificial Analysis, Arena text and WebDev, ARC Prize, OpenRouter τ²-bench, plus vendor announcements (those are `ven`).
 2. Never use numbers found only on aggregator sites: llm-stats, benchlm, modelcap, benchgecko, neosignal, localaimaster. This applies to prose (caveats, descriptions) as well as score tuples. Don't cite them at all.
 3. Edit the data blocks in `index.html`, including each touched column's `BENCH.asof` and any notes the new numbers contradict.
@@ -60,7 +62,7 @@ When a change goes through a pull request, the Codex review bot reviews it autom
 
 ```
 node scripts/check-data.mjs    # data consistency, no dependencies
-node scripts/smoke.mjs         # four tabs, footer Sources view, comparison charts, pricing and exports
+node scripts/smoke.mjs         # chart workspace, Table, Plans, Benchmarks, Sources, pricing and exports
 node scripts/test-aa-tasks.mjs # AA snapshot integrity and chart source parity
 ```
 
