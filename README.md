@@ -4,7 +4,7 @@ Frontier Board — single-page LLM board built around subscriptions: what each m
 
 ## Views
 
-- **Charts** opens on cost versus intelligence by effort, with the 12 highest-Index frontier models selected. Use the Models rail to change the selection or effort levels, and open More for additional views. Show all includes the full AA task snapshot in the task charts. API pricing exposes the API cost charts.
+- **Charts** opens on the Frontier Workbench cost-versus-intelligence workspace with the 12 highest-Index frontier models in the field: the top 3 cross-family leaders are spotlighted in distinct accent colors with direct pills (no horizontal leader lines) over a muted ghost field, paired with a live finding headline, an Effort Dial scrubber, a monthly plan Budget Curtain, and an interactive A↔B delta caliper. Use the Models deck to toggle models or pin up to 4 spotlight curves (with inline effort-span barbells and plan pills), and open More for additional views. Show all includes the full AA task snapshot in the task charts. API pricing exposes the API cost charts.
 - **Table** shows sortable rankings and lets you select models for charts and benchmarks.
 - **Plans** shows the highest measured Index per product within a budget and compares up to four tiers.
 - **Benchmarks** offers a heatmap and individual rankings. Sources and change history are in the footer.

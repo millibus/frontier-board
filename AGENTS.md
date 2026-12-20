@@ -4,7 +4,7 @@ The full project rules are in `CLAUDE.md`. Read it before reviewing or editing a
 
 Everything the site serves is in `index.html` (HTML, CSS, JS and the data blocks `ASOF`, `BENCH`, `MODELS`, `EFFORT`, `PRICES`, `PLAN_ASOF`, `PLAN_FAMILIES`, `PLANS`, `CHANGELOG`, `CAVEATS`). There is no build step and there are no dependencies. `scripts/` holds dev-only checks.
 
-A bare URL opens the chart workspace on cost versus intelligence by effort. The Models rail starts with the top 12 frontier models by Index, and selections are shared across charts through the URL. Table, Plans and Benchmarks remain in the header. Sources and methodology are in the footer.
+A bare URL opens the Frontier Workbench chart workspace on cost versus intelligence by effort: the top 3 cross-family leaders are spotlighted in distinct accent colors with direct non-overlapping pills (no horizontal leader lines) over a muted gray ghost field of the remaining selected models, with an Effort Dial scrubber, a monthly plan Budget Curtain, and an interactive A↔B delta caliper receipt. The Models rail starts with the top 12 frontier models by Index (with inline effort-span barbells and plan badges), and selections are shared across charts through the URL. Table, Plans and Benchmarks remain in the header. Sources and methodology are in the footer.
 
 ## Review guidelines
 

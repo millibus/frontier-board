@@ -161,6 +161,7 @@ try {
 
     await nav.goto(url + "?chart=speedq&models=claude-fable-5.2");
     const primary = await nav.evaluate(() => topEff(chartModels()[0]));
+    if (!(await nav.locator('#cmpeff [data-e="' + primary + '"]').isVisible())) await nav.click("#cmpeff-menu summary");
     await nav.click('#cmpeff [data-e="' + primary + '"]');
     if (await nav.locator("#c-speedq circle.pt").count() || !await nav.locator("#c-speedq circle.ghost").count()
         || !(await nav.locator("#speedq-front").textContent()).includes("Claude Fable 5.2")) {
@@ -911,16 +912,58 @@ try {
     if (!(await page.locator(`${C} .effline`).count())) bad("labels off removed the lines");
     const n1 = await page.locator(`${C} .effhit`).count();
     if (n1 !== iso.n - lvl.n) bad(`hiding ${lvl.e} left ${n1} points, expected ${iso.n - lvl.n}`);
-    await page.evaluate(() => { state.cmp = { linear: false, pareto: false, labels: true, hideEff: new Set() }; renderEffLines(); });
+    await page.evaluate(() => { state.cmp = { linear: false, pareto: false, labels: true, hideEff: new Set(), dial: "all", cap: "any", spot: [], cal: null }; renderEffLines(); });
+
+    // Frontier Workbench: zero horizontal leader lines, Spotlight + Ghost Field, Effort Dial, Budget Curtain, A<->B Caliper.
+    const wb = await page.evaluate(c => ({
+      leaders: document.querySelectorAll(c + " .effleader").length,
+      spots: document.querySelectorAll(c + " .effg.spot").length,
+      ghosts: document.querySelectorAll(c + " .effg.ghost").length,
+      pills: document.querySelectorAll(c + " .effpill").length,
+      cal: document.querySelectorAll(c + " .effcal").length,
+      verdict: (document.querySelector("#effverdict")?.textContent || "").trim(),
+      receipt: (document.querySelector("#effreceipt")?.textContent || "").trim()
+    }), C);
+    if (wb.leaders !== 0) bad(`horizontal leader lines still drawn (${wb.leaders})`);
+    if (wb.spots !== 3 || wb.ghosts < 5 || wb.pills !== 3) bad(`unexpected Spotlight/Ghost split: ${JSON.stringify(wb)}`);
+    if (wb.cal !== 1 || !wb.verdict || !wb.receipt.includes("Index Δ")) bad(`missing verdict headline or A<->B caliper receipt: ${JSON.stringify(wb)}`);
+
+    await page.click('#effdial [data-dial="high"]');
+    const highSlice = await page.evaluate(c => ({
+      url: location.search,
+      comets: document.querySelectorAll(c + " .effcomet").length,
+      dots: document.querySelectorAll(c + " .effpt").length,
+      series: document.querySelectorAll(c + " .effg").length
+    }), C);
+    if (!highSlice.url.includes("effort=high") || highSlice.dots !== highSlice.series || !highSlice.comets) bad(`Effort Dial High slice failed: ${JSON.stringify(highSlice)}`);
+    await page.click('#effdial [data-dial="all"]');
+
+    await page.click('#effbudget [data-cap="20"]');
+    const cap20 = await page.evaluate(c => ({
+      url: location.search,
+      out: document.querySelectorAll(c + " .effg.budget-out").length,
+      front: document.querySelectorAll(c + " .efffront").length,
+      verdict: (document.querySelector("#effverdict")?.textContent || "").trim()
+    }), C);
+    if (!cap20.url.includes("cap=20") || !cap20.out || cap20.front !== 1 || !cap20.verdict.includes("Under $20/mo")) bad(`Budget Curtain <=$20 failed: ${JSON.stringify(cap20)}`);
+    await page.click('#effbudget [data-cap="any"]');
+
+    await page.click('#effreceipt [data-cal="clear"]');
+    if (await page.locator(`${C} .effcal`).count()) bad("Clear did not dismiss the A<->B caliper");
+    await page.click('[data-cmp="reset-view"]');
+    if (await page.locator(`${C} .effcal`).count() !== 1) bad("Reset view did not restore the default A<->B caliper");
+
+    const fourth = await page.evaluate(() => [...document.querySelectorAll('#efflist button.spot-btn[aria-checked="false"]')].find(b => b.closest(".deck-item")?.querySelector("button.deck-row[aria-pressed='true']"))?.dataset.spot);
+    if (fourth) {
+      await page.click(`#efflist button.spot-btn[data-spot="${fourth}"]`);
+      if (await page.locator(`${C} .effg.spot`).count() !== 4 || !page.url().includes("spot=")) bad("pinning a 4th spotlight model did not update chart and URL");
+      await page.click(`#efflist button.spot-btn[data-spot="${fourth}"]`);
+    }
+    await page.click('[data-cmp="reset-view"]');
 
     await page.evaluate(() => effChange(effCands().map(m => m.name)));
-    const many = await page.evaluate(c => ({ lines: document.querySelectorAll(c + " .effg").length, labs: document.querySelectorAll(c + " .efflab").length,
-      note: (document.querySelector(c + " .effmoren") || {}).textContent || "", listed: document.querySelectorAll(c + " .effmore button").length,
-      gap: Math.min(...[...document.querySelectorAll(c + " .efflab rect")].map(r => +r.getAttribute("y")).sort((a, b) => a - b).map((y, i, a) => i ? y - a[i - 1] : 99)) }), C);
-    const miss = many.lines - many.labs;
-    if (miss <= 0) bad("picking every model still labels every line, so the not-labelled count is untested");
-    else if (+(many.note.match(/^\+(\d+) /) || [])[1] !== miss || many.listed !== miss) bad(`${miss} lines have no label but the chart says "${many.note}" and lists ${many.listed}`);
-    if (many.gap < 17.9) bad(`labels are ${many.gap.toFixed(1)} apart, closer than the minimum spacing`);
+    const many = await page.evaluate(c => ({ lines: document.querySelectorAll(c + " .effg").length, labs: document.querySelectorAll(c + " .effpill").length, leaders: document.querySelectorAll(c + " .effleader").length }), C);
+    if (many.lines < 15 || many.labs !== 3 || many.leaders !== 0) bad(`full roster should keep 3 spotlight pills and 0 leader lines: ${JSON.stringify(many)}`);
 
     await toChart();
     const pair = await page.evaluate(c => { const P = effUI.charts[c].P, near = (x, y) => P.reduce((b, p) => Math.hypot(p.px - x, p.py - y) < Math.hypot(b.px - x, b.py - y) ? p : b).i;
@@ -978,6 +1021,7 @@ try {
       if (!before.every(n => afterBulk.includes(n)) || afterBulk.length <= before.length) problems.push("bulk-adding a group cleared or failed to extend the existing picks");
       if (!afterBulk.includes(extra)) problems.push(`case-insensitive search did not add ${extra}`);
       const level = await a.locator("#cmpeff .chip").first().getAttribute("data-e");
+      if (!(await a.locator(`#cmpeff .chip[data-e="${level}"]`).isVisible())) await a.click("#cmpeff-menu summary");
       await a.click(`#cmpeff .chip[data-e="${level}"]`);
       if (await a.getAttribute(`#cmpeff .chip[data-e="${level}"]`, "aria-pressed") !== "false") problems.push("an excluded effort chip is not aria-pressed=false");
       if (await a.locator(`#cmpeff .chip[data-e="${level}"]`).isDisabled()) problems.push("an excluded effort chip reads as unavailable (disabled)");
