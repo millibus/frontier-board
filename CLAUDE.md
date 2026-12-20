@@ -2,7 +2,7 @@
 
 Single-page LLM board built around subscriptions: what a monthly plan costs, which models it includes, and how those models score. Published with GitHub Pages from `main` (root) at https://millibus.github.io/frontier-board/. Everything the site serves lives in `index.html` (HTML, CSS, JS, data). There is no build step and no dependencies. `.nojekyll` must stay. `scripts/` holds dev-only checks and `.github/workflows/checks.yml` runs them in CI; neither is loaded by the page.
 
-A bare URL opens the chart workspace on cost versus intelligence by effort. The Models rail starts with the top 12 frontier models by Index, and selections are shared across charts through the URL. Table, Plans and Benchmarks remain in the header. Sources and methodology are in the footer.
+A bare URL opens the Frontier Workbench chart workspace on cost versus intelligence by effort: the top 3 cross-family leaders are spotlighted in distinct accent colors with direct non-overlapping pills (no horizontal leader lines) over a muted gray ghost field of the remaining selected models, with an Effort Dial scrubber, a monthly plan Budget Curtain, and an interactive A↔B delta caliper receipt. The Models rail starts with the top 12 frontier models by Index (with inline effort-span barbells and plan badges), and selections are shared across charts through the URL. Table, Plans and Benchmarks remain in the header. Sources and methodology are in the footer.
 
 ## Data blocks (inside the `<script>` in index.html)
 
