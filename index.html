@@ -3402,7 +3402,21 @@ function fmtWaitDelta(d){
   if(abs<10) return `${sgn}${+abs.toFixed(1)}s`;
   return `${sgn}${Math.round(abs)}s`;
 }
+function fmtCostRatio(a,b){
+  if(!(a>0&&b>0)) return "—";
+  if(Math.abs(a-b)<1e-9) return "Same cost";
+  const r=b>a?b/a:a/b, dir=b>a?"more":"less";
+  if(r<1.005) return `${((r-1)*100).toFixed(1)}% ${dir}`;
+  return `${r<1.05?r.toFixed(2):r.toFixed(1)}× ${dir}`;
+}
 const isCalVis=(ref,ch,cmp)=>!!(ref&&ch&&ch.P.some(p=>p.m.name===ref.m&&p.r.e===ref.e&&(cmp.cap==="any"||p.inCap)));
+function calAnchorInChart(ref,xk,cmp){
+  if(!ref) return false;
+  const m=byName[ref.m]; if(!m||!chartModels().some(x=>x.name===m.name)) return false;
+  if(cmp.hideEff.has(ref.e)||(cmp.dial!=="all"&&ref.e!==cmp.dial)) return false;
+  const r=effRowsAll(m).find(x=>x.e===ref.e&&x.aaii!=null&&x[xk]!=null&&x[xk]>0);
+  return !!r&&(cmp.cap==="any"||pointInCap(m,r.e,cmp.cap));
+}
 function placeCalTags(a,b,ml,mt,iw,ih){
   const tw=14, th=12, minX=ml+2, maxX=Math.max(minX,ml+iw-tw-2), minY=mt+2, maxY=Math.max(minY,mt+ih-th-2);
   const clamp=(x,y)=>({x:Math.max(minX,Math.min(maxX,x)),y:Math.max(minY,Math.min(maxY,y)),w:tw,h:th});
@@ -3433,8 +3447,7 @@ function renderWbReceipt(cal,xk,fmt,cmp,hasEligible=true){
     return;
   }
   const [a,b]=cal, dIx=b.r.aaii-a.r.aaii;
-  const costA=a.r.cost, costB=b.r.cost;
-  const costTxt=costA>0&&costB>0?(costB>=costA?`${(costB/costA).toFixed(1)}× more`:`${(costA/costB).toFixed(1)}× less`):"—";
+  const costTxt=fmtCostRatio(a.r.cost,b.r.cost);
   const wA=a.r.ttft, wB=b.r.ttft;
   const waitTxt=wA!=null&&wB!=null?fmtWaitDelta(wB-wA):"—";
   const gA=pointPlanInfo(a.m,a.r.e,cmp.cap), gB=pointPlanInfo(b.m,b.r.e,cmp.cap);
@@ -3556,12 +3569,13 @@ function effLines(hostSel,keySel,pick,xk,o){
   });
   const badges=new Map();
   if(lab&&nar){
-    const cap=SERIES, put=[], offsets=[[0,0],[19,0],[-19,0],[0,-19],[0,19],[19,-19],[-19,-19],[19,19],[-19,19],[0,-38],[0,38]];
+    const cap=SERIES, put=[], offsets=[[0,0],[19,0],[-19,0],[0,-19],[0,19],[19,-19],[-19,-19],[19,19],[-19,19],[0,-38],[0,38],[-38,0],[38,0],[19,-38],[-19,-38],[19,38],[-19,38]];
     const sorted=[...ends].sort((a,b)=>b.isSpot-a.isSpot||a.y-b.y||a.x-b.x);
+    const hitsCal=p=>calObstacles.some(o=>wbBoxOverlap({x:p.x-9,y:p.y-9,w:18,h:18},o,2));
     for(const o of sorted){
       if(put.length>=cap) break;
       const box=offsets.map(([dx,dy])=>({x:Math.max(ml+10,Math.min(ml+iw-10,o.x+dx)),y:Math.max(mt+10,Math.min(mt+ih-10,o.y+dy))}))
-        .find(p=>put.every(q=>Math.hypot(q.x-p.x,q.y-p.y)>=20));
+        .find(p=>!hitsCal(p)&&put.every(q=>Math.hypot(q.x-p.x,q.y-p.y)>=20));
       if(!box) continue;
       put.push(box); badges.set(o.name,box);
     }
@@ -3689,13 +3703,14 @@ function effWire(c){
     if(i>=0&&e.shiftKey){
       const p=c.P[i], cmp=effCmp();
       if(cmp.cap!=="any"&&!p.inCap) return;
-      const cur=Array.isArray(state.cmp.cal)&&state.cmp.cal.length===2&&state.cmp.cal.every(ref=>isCalVis(ref,c,cmp))
-        ?state.cmp.cal:(c.cal?[{m:c.cal[0].m.name,e:c.cal[0].r.e},{m:c.cal[1].m.name,e:c.cal[1].r.e}]:[]);
       const next={m:p.m.name,e:p.r.e};
-      const prev=cur.length>=2?cur[1]:cur[0];
+      const cur=Array.isArray(state.cmp.cal)&&state.cmp.cal.length&&state.cmp.cal.length<=2&&state.cmp.cal.every(ref=>isCalVis(ref,c,cmp))
+        ?state.cmp.cal:(c.cal?[{m:c.cal[0].m.name,e:c.cal[0].r.e},{m:c.cal[1].m.name,e:c.cal[1].r.e}]:[]);
+      const prev=cur.length===2?cur[1]:cur[0];
       if(prev&&prev.m===next.m&&prev.e===next.e) return;
       state.cmp.cal=prev?[prev,next]:[next];
       if(state.cmp.cal.length===2){ renderEffLines(); syncURL(); }
+      else{ const rh=$("#effreceipt"); if(rh){ rh.hidden=false; rh.innerHTML=`<span class="wb-rhint">Anchor A set (${esc(p.m.name)} ${esc(EFF_NAME[p.r.e])}) — Shift+click a second point for B.</span>`; } }
       return;
     }
     if(U.touch) U.hov=null;
@@ -4758,6 +4773,7 @@ let secY=0, secPin=false;
 function secGo(id){
   const c=document.getElementById("ch-"+id); if(!secOK(id)||(c.dataset.lens&&c.dataset.lens!==state.lens)) return;
   state.sec=id;
+  if((id==="effcost"||id==="efflat")&&Array.isArray(state.cmp.cal)&&!state.cmp.cal.every(a=>calAnchorInChart(a,id==="efflat"?"ttft":"cost",effCmp()))) state.cmp.cal=null;
   if(c.hidden){ hideTip(); effClose(); renderCharts(chartModels()); }
   $("#chartstage").scrollTop=0;
   scrollTo(0,0); secY=scrollY; secPin=true;
@@ -4793,7 +4809,7 @@ function syncURL(){
     if(c.cap&&c.cap!=="any") q.push("cap="+c.cap);
     if(c.spot?.length) q.push("spot="+c.spot.map(slug).join(","));
     if(c.cal===false) q.push("cal=0");
-    else if(Array.isArray(c.cal)&&c.cal.length===2&&c.cal.every(a=>a&&!c.hideEff.has(a.e)&&(c.dial==="all"||a.e===c.dial))) q.push("cal="+`${slug(c.cal[0].m)}@${c.cal[0].e},${slug(c.cal[1].m)}@${c.cal[1].e}`);
+    else if(Array.isArray(c.cal)&&c.cal.length===2&&c.cal.every(a=>calAnchorInChart(a,activeEffKey(),effCmp()))) q.push("cal="+`${slug(c.cal[0].m)}@${c.cal[0].e},${slug(c.cal[1].m)}@${c.cal[1].e}`);
     if(c.linear) q.push("scale=linear"); if(c.pareto) q.push("pareto=1"); if(!c.labels) q.push("labels=0");
     if(taskView.bars) q.push("view=bars"); if(!taskView.group) q.push("group=0"); if(taskView.asc) q.push("order=asc");
   }

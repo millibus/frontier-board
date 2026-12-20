@@ -1144,6 +1144,48 @@ try {
     if (reval.calParam.includes("@max") || !reval.calParam.startsWith("claude-fable-5.2@low,") || !reval.pair.includes("Claude Fable 5.2 Low")) {
       bad(`Measure from A after hiding Max retained hidden anchor: ${JSON.stringify(reval)}`);
     }
+    // S14: After Clear, Shift+clicking two distinct points (Fable Low then High) creates a caliper and updates URL.
+    await calPage.goto(url, { waitUntil: "load" });
+    await calPage.click('#effreceipt [data-cal="clear"]');
+    const shiftPts = await calPage.evaluate(() => {
+      const ch = effUI.charts["#c-effcost"], b = ch.svg.getBoundingClientRect(), k = b.width / ch.g.W;
+      const xy = (m, e) => { const p = ch.P.find(x => x.m.name === m && x.r.e === e); return [b.left + p.px * k, b.top + p.py * k]; };
+      return [xy("Claude Fable 5.2", "low"), xy("Claude Fable 5.2", "high")];
+    });
+    await calPage.keyboard.down("Shift");
+    await calPage.mouse.click(...shiftPts[0]);
+    await calPage.mouse.click(...shiftPts[1]);
+    await calPage.keyboard.up("Shift");
+    const s14 = await calPage.evaluate(() => ({
+      calCount: document.querySelectorAll("#c-effcost .effcal").length,
+      calParam: new URL(location.href).searchParams.get("cal") || "",
+      pair: (document.querySelector("#effreceipt .wb-pair")?.textContent || "").trim()
+    }));
+    if (s14.calCount !== 1 || s14.calParam !== "claude-fable-5.2@low,claude-fable-5.2@high" || !s14.pair.includes("Claude Fable 5.2 Low")) {
+      bad(`Shift+click two points after Clear did not create caliper: ${JSON.stringify(s14)}`);
+    }
+    // S15: Switching Cost -> Time with Astra Persistent drops @persistent from URL.
+    await calPage.evaluate(() => setCalAnchor(1, "GPT-6.3 Astra", "persistent"));
+    if (!calPage.url().includes("gpt-6.3-astra@persistent")) bad(`Cost chart did not serialize Astra Persistent anchor: ${calPage.url()}`);
+    await selectChart(calPage, "efflat");
+    if (calPage.url().includes("@persistent")) bad(`Switching to Time vs intelligence retained unplottable @persistent in URL: ${calPage.url()}`);
+    // S17: Equal task costs ($1.01 Astra Medium vs $1.01 GPT-6.2 Sol Max) report "Same cost" in both directions.
+    await selectChart(calPage, "effcost");
+    await calPage.evaluate(() => { state.cmp.cal = [{ m: "GPT-6.3 Astra", e: "medium" }, { m: "GPT-6.2 Sol", e: "max" }]; renderEffLines(); });
+    const same1 = (await calPage.locator("#effreceipt").textContent()).trim();
+    await calPage.click('#effreceipt [data-cal="swap"]');
+    const same2 = (await calPage.locator("#effreceipt").textContent()).trim();
+    if (!same1.includes("Same cost") || !same2.includes("Same cost")) bad(`Equal-cost comparison reported misleading ratio: ${JSON.stringify([same1, same2])}`);
+    // S16: At 390x844, Neon Extra High vs Fable Low places caliper tags without overlapping any numbered badge.
+    await calPage.setViewportSize({ width: 390, height: 844 });
+    await calPage.goto(url + "?cal=gemini-4-neon@xhigh,claude-fable-5.2@low", { waitUntil: "load" });
+    const badgeCol = await calPage.evaluate(() => {
+      const tags = [...document.querySelectorAll("#c-effcost .caliper-tag-bg")].map(el => el.getBoundingClientRect());
+      const badges = [...document.querySelectorAll("#c-effcost .effbadge")].map(el => el.getBoundingClientRect());
+      const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) > 0 && Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) > 0;
+      return { tags: tags.length, badges: badges.length, hits: badges.filter(b => tags.some(t => ov(b, t))).length };
+    });
+    if (badgeCol.tags !== 2 || !badgeCol.badges || badgeCol.hits > 0) bad(`390x844 caliper tags overlapped numbered badges: ${JSON.stringify(badgeCol)}`);
     await calPage.close();
 
     await page.click('[data-cmp="reset-view"]');
