@@ -161,6 +161,7 @@ try {
 
     await nav.goto(url + "?chart=speedq&models=claude-fable-5.2");
     const primary = await nav.evaluate(() => topEff(chartModels()[0]));
+    if (!(await nav.locator('#cmpeff [data-e="' + primary + '"]').isVisible())) await nav.click("#cmpeff-menu summary");
     await nav.click('#cmpeff [data-e="' + primary + '"]');
     if (await nav.locator("#c-speedq circle.pt").count() || !await nav.locator("#c-speedq circle.ghost").count()
         || !(await nav.locator("#speedq-front").textContent()).includes("Claude Fable 5.2")) {
@@ -911,16 +912,301 @@ try {
     if (!(await page.locator(`${C} .effline`).count())) bad("labels off removed the lines");
     const n1 = await page.locator(`${C} .effhit`).count();
     if (n1 !== iso.n - lvl.n) bad(`hiding ${lvl.e} left ${n1} points, expected ${iso.n - lvl.n}`);
-    await page.evaluate(() => { state.cmp = { linear: false, pareto: false, labels: true, hideEff: new Set() }; renderEffLines(); });
+    await page.evaluate(() => { state.cmp = { linear: false, pareto: false, labels: true, hideEff: new Set(), dial: "all", cap: "any", spot: [], cal: null }; renderEffLines(); });
+
+    // Frontier Workbench: zero horizontal leader lines, Spotlight + Ghost Field, Effort Dial, Budget Curtain, A<->B Caliper.
+    const wb = await page.evaluate(c => ({
+      leaders: document.querySelectorAll(c + " .effleader").length,
+      spots: document.querySelectorAll(c + " .effg.spot").length,
+      ghosts: document.querySelectorAll(c + " .effg.ghost").length,
+      pills: document.querySelectorAll(c + " .effpill").length,
+      cal: document.querySelectorAll(c + " .effcal").length,
+      verdict: (document.querySelector("#effverdict")?.textContent || "").trim(),
+      receipt: (document.querySelector("#effreceipt")?.textContent || "").trim()
+    }), C);
+    if (wb.leaders !== 0) bad(`horizontal leader lines still drawn (${wb.leaders})`);
+    if (wb.spots !== 3 || wb.ghosts < 5 || wb.pills !== 3) bad(`unexpected Spotlight/Ghost split: ${JSON.stringify(wb)}`);
+    if (wb.cal !== 1 || !wb.verdict || !wb.receipt.includes("Index Δ")) bad(`missing verdict headline or A<->B caliper receipt: ${JSON.stringify(wb)}`);
+
+    // S1: SVG (and narrow-desktop .effnums legend) never overlaps #effreceipt at 1280x800, 1024x720, or 820x720, and Swap/Clear remain clickable.
+    for (const [vw, vh] of [[1280, 800], [1024, 720], [820, 720]]) {
+      const vpPage = await browser.newPage({ viewport: { width: vw, height: vh } });
+      vpPage.on("pageerror", e => bad(`viewport ${vw}x${vh} pageerror: ${e.message}`));
+      await vpPage.goto(url, { waitUntil: "load" });
+      await vpPage.evaluate(() => document.fonts.ready);
+      const geom = await vpPage.evaluate(() => {
+        const wrap = document.querySelector("#c-effcost .effwrap").getBoundingClientRect();
+        const svg = document.querySelector("#c-effcost svg").getBoundingClientRect();
+        const rec = document.querySelector("#effreceipt").getBoundingClientRect();
+        return { wrapBottom: wrap.bottom, svgBottom: svg.bottom, recTop: rec.top };
+      });
+      if (geom.svgBottom > geom.recTop + 0.5 || geom.wrapBottom > geom.recTop + 0.5) bad(`${vw}x${vh}: plot/legend overlapped #effreceipt (${JSON.stringify(geom)})`);
+      await vpPage.locator('#effreceipt [data-cal="swap"]').scrollIntoViewIfNeeded();
+      const hitSwap = await vpPage.evaluate(() => {
+        const swap = document.querySelector('#effreceipt [data-cal="swap"]').getBoundingClientRect();
+        return !!document.elementFromPoint(swap.left + swap.width / 2, swap.top + swap.height / 2)?.closest('[data-cal="swap"]');
+      });
+      if (!hitSwap) bad(`${vw}x${vh}: Swap button intercepted after scrolling into view`);
+      await vpPage.click('#effreceipt [data-cal="swap"]');
+      if (!new URL(vpPage.url()).searchParams.get("cal")) bad(`${vw}x${vh}: Swap click did not update cal URL param`);
+      await vpPage.click('#effreceipt [data-cal="clear"]');
+      if (await vpPage.locator("#c-effcost .effcal").count() !== 0 || new URL(vpPage.url()).searchParams.get("cal") !== "0") bad(`${vw}x${vh}: Clear click did not dismiss caliper and record cal=0`);
+
+      // S2 & S12 & S13: At 1024x720, check 4-pill collision avoidance AND Time vs intelligence -> Low A/B tag separation + fractional Wait Δ.
+      if (vw === 1024) {
+        await vpPage.click('[data-cmp="reset-view"]');
+        await vpPage.click('#effdial [data-dial="high"]');
+        for (const name of ["Gemini 4 Carbon", "Gemini 4 Neon"]) {
+          const btn = vpPage.locator(`#efflist button.spot-btn[data-spot="${name}"]`);
+          if ((await btn.getAttribute("aria-checked")) === "false") await btn.click();
+        }
+        const pillCheck = await vpPage.evaluate(() => {
+          const pills = [...document.querySelectorAll("#c-effcost .effpill")].map(g => {
+            const r = g.querySelector(".effpill-bg").getBoundingClientRect();
+            const t = g.querySelector(".effpill-txt").getBoundingClientRect();
+            return { m: g.dataset.m, x: r.left, y: r.top, r: r.right, b: r.bottom, textFits: t.right <= r.right + 1 };
+          });
+          const tags = [...document.querySelectorAll("#c-effcost .caliper-tag-bg")].map(el => {
+            const r = el.getBoundingClientRect();
+            return { x: r.left, y: r.top, r: r.right, b: r.bottom };
+          });
+          const overlaps = [];
+          for (let i = 0; i < pills.length; i++) {
+            for (let j = i + 1; j < pills.length; j++) {
+              const a = pills[i], b = pills[j];
+              const ox = Math.max(0, Math.min(a.r, b.r) - Math.max(a.x, b.x));
+              const oy = Math.max(0, Math.min(a.b, b.b) - Math.max(a.y, b.y));
+              if (ox > 0 && oy > 0) overlaps.push({ a: a.m, b: b.m, ox: Math.round(ox), oy: Math.round(oy) });
+            }
+            for (const tag of tags) {
+              const a = pills[i];
+              const ox = Math.max(0, Math.min(a.r, tag.r) - Math.max(a.x, tag.x));
+              const oy = Math.max(0, Math.min(a.b, tag.b) - Math.max(a.y, tag.y));
+              if (ox > 0 && oy > 0) overlaps.push({ a: a.m, b: "caliper-tag", ox: Math.round(ox), oy: Math.round(oy) });
+            }
+          }
+          return { count: pills.length, names: pills.map(p => p.m), overlaps, clipped: pills.filter(p => !p.textFits).map(p => p.m) };
+        });
+        if (pillCheck.count !== 4 || !pillCheck.names.includes("Gemini 4 Carbon") || !pillCheck.names.includes("Gemini 4 Neon") || pillCheck.overlaps.length || pillCheck.clipped.length) {
+          bad(`1024x720 High + Carbon/Neon pills overlapped or clipped: ${JSON.stringify(pillCheck)}`);
+        }
+
+        // S12 & S13: Time vs intelligence -> Low has non-overlapping A/B tags, no pill-tag collision, and fractional Wait Δ (+0.32s).
+        await vpPage.click('[data-cmp="reset-view"]');
+        await selectChart(vpPage, "efflat");
+        await vpPage.click('#effdial [data-dial="low"]');
+        const latLow = await vpPage.evaluate(() => {
+          const tags = [...document.querySelectorAll("#c-efflat .caliper-tag-bg")].map(el => el.getBoundingClientRect());
+          const pills = [...document.querySelectorAll("#c-efflat .effpill-bg")].map(el => el.getBoundingClientRect());
+          const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) > 0 && Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) > 0;
+          const tagOverlap = tags.length === 2 && ov(tags[0], tags[1]);
+          const pillTagOverlap = pills.some(p => tags.some(t => ov(p, t)));
+          const receipt = (document.querySelector("#effreceipt")?.textContent || "").trim();
+          return { tags: tags.length, tagOverlap, pillTagOverlap, receipt };
+        });
+        if (latLow.tags !== 2 || latLow.tagOverlap || latLow.pillTagOverlap || !latLow.receipt.includes("+0.32s")) {
+          bad(`1024x720 Time vs intelligence Low caliper tags or fractional Wait Δ failed: ${JSON.stringify(latLow)}`);
+        }
+      }
+      await vpPage.close();
+    }
+
+    await page.click('#effdial [data-dial="high"]');
+    const highSlice = await page.evaluate(c => ({
+      url: location.search,
+      comets: document.querySelectorAll(c + " .effcomet").length,
+      dots: document.querySelectorAll(c + " .effpt").length,
+      series: document.querySelectorAll(c + " .effg").length
+    }), C);
+    if (!highSlice.url.includes("effort=high") || highSlice.dots !== highSlice.series || !highSlice.comets) bad(`Effort Dial High slice failed: ${JSON.stringify(highSlice)}`);
+
+    // S5: Medium effort ranks Gemini 4 Carbon (58.4) ahead of GPT-6.3 Astra (57.2).
+    await page.click('#effdial [data-dial="medium"]');
+    const medCheck = await page.evaluate(c => ({
+      spots: [...document.querySelectorAll(c + " .effg.spot")].map(g => g.dataset.m),
+      verdict: (document.querySelector("#effverdict")?.textContent || "").trim()
+    }), C);
+    if (!medCheck.spots.includes("Gemini 4 Carbon") || !medCheck.verdict.includes("Gemini 4 Carbon") || !medCheck.verdict.includes("58.4")) {
+      bad(`Medium effort did not rank Gemini 4 Carbon (58.4) as leader: ${JSON.stringify(medCheck)}`);
+    }
+
+    // S6 & S7: Max effort chart spotlight matches Models deck 1:1 and omission/context counts match drawn count.
+    await page.click('#effdial [data-dial="max"]');
+    const maxCheck = await page.evaluate(c => {
+      const drawn = document.querySelectorAll(c + " .effg").length;
+      const chartSpots = [...document.querySelectorAll(c + " .effg.spot")].map(g => g.dataset.m).sort();
+      const deckSpots = [...document.querySelectorAll('#efflist .spot-btn[aria-checked="true"]')].map(b => b.dataset.spot).sort();
+      const missing = (document.querySelector("#chartmissing")?.textContent || "").trim();
+      const ctx = (document.querySelector("#effctx-cost")?.textContent || "").trim();
+      return { drawn, total: chartModels().length, chartSpots, deckSpots, missing, ctx };
+    }, C);
+    if (JSON.stringify(maxCheck.chartSpots) !== JSON.stringify(maxCheck.deckSpots)) bad(`Max effort chart/deck spotlight mismatch: ${JSON.stringify(maxCheck)}`);
+    if (maxCheck.missing !== `${maxCheck.total - maxCheck.drawn} unplotted` || !maxCheck.ctx.includes(`${maxCheck.drawn} of ${maxCheck.total} picked models drawn`)) {
+      bad(`Max effort omission or context count mismatch: ${JSON.stringify(maxCheck)}`);
+    }
+    // S7 full-roster check: Show all + Max uses full selection denominator (114) matching drawn + unplotted.
+    await page.click("#show-all-models");
+    const allMaxCheck = await page.evaluate(c => ({
+      drawn: document.querySelectorAll(c + " .effg").length,
+      total: chartModels().length,
+      missing: (document.querySelector("#chartmissing")?.textContent || "").trim(),
+      ctx: (document.querySelector("#effctx-cost")?.textContent || "").trim()
+    }), C);
+    if (allMaxCheck.total !== nModels || allMaxCheck.missing !== `${allMaxCheck.total - allMaxCheck.drawn} unplotted` || !allMaxCheck.ctx.includes(`${allMaxCheck.drawn} of ${allMaxCheck.total} picked models drawn`)) {
+      bad(`Show all + Max context denominator mismatch: ${JSON.stringify(allMaxCheck)}`);
+    }
+    await page.click(".cmpreset");
+    await page.click('#effdial [data-dial="all"]');
+
+    await page.click('#effbudget [data-cap="20"]');
+    const cap20 = await page.evaluate(c => ({
+      url: location.search,
+      out: document.querySelectorAll(c + " .effg.budget-out").length,
+      front: document.querySelectorAll(c + " .efffront").length,
+      verdict: (document.querySelector("#effverdict")?.textContent || "").trim()
+    }), C);
+    if (!cap20.url.includes("cap=20") || !cap20.out || cap20.front !== 1 || !cap20.verdict.includes("Under $20/mo")) bad(`Budget Curtain <=$20 failed: ${JSON.stringify(cap20)}`);
+
+    // S11: Under <=$20 curtain, Grok 4.7 Extra High's receipt plan gate shows $10 GitHub Copilot Pro (within cap), NOT $30 X Premium.
+    const grokCap20 = await page.evaluate(() => {
+      effChange([...chartModels().map(m => m.name), "Grok 4.7"], true);
+      state.cmp.cap = "20";
+      state.cmp.cal = [{ m: "Grok 4.7", e: "xhigh" }, { m: "GPT-6.3 Astra", e: "max" }];
+      renderEffLines();
+      const txt = (document.querySelector("#effreceipt")?.textContent || "").trim();
+      cmpResetModels();
+      state.cmp.cap = "20";
+      renderEffLines();
+      return txt;
+    });
+    if (!grokCap20.includes("$10 GitHub Copilot Pro") || grokCap20.includes("$30")) {
+      bad(`<=$20 curtain receipt showed over-cap plan for Grok 4.7 Extra High: ${JSON.stringify(grokCap20)}`);
+    }
+
+    // S3: <=$5 curtain respects per-effort plan eligibility (Gemini 4 Hydrogen reaches High 51 on Google AI Plus, NOT Extra high 54.1).
+    await page.click('#effbudget [data-cap="5"]');
+    const cap5 = await page.evaluate(c => ({
+      verdict: (document.querySelector("#effverdict")?.textContent || "").trim(),
+      receipt: (document.querySelector("#effreceipt")?.textContent || "").trim(),
+      front: (document.querySelector(c + " .efffrontlist")?.textContent || "").trim(),
+      outPts: document.querySelectorAll(c + ' .effg[data-m="Gemini 4 Hydrogen"] .effpt.budget-out').length
+    }), C);
+    if (cap5.verdict.includes("54.1") || cap5.front.includes("54.1") || !cap5.verdict.includes("51") || cap5.outPts < 1) {
+      bad(`<=$5 curtain recommended ineligible effort (>High) for Gemini 4 Hydrogen: ${JSON.stringify(cap5)}`);
+    }
+
+    // S4: Open curtain on proprietary default roster shows honest empty state (never closed models) and blocks manual pin bypass.
+    await page.click('#effbudget [data-cap="open"]');
+    const capOpen = await page.evaluate(c => ({
+      spots: document.querySelectorAll(c + " .effg.spot").length,
+      cal: document.querySelectorAll(c + " .effcal").length,
+      front: document.querySelectorAll(c + " .efffront").length,
+      verdict: (document.querySelector("#effverdict")?.textContent || "").trim(),
+      astraDisabled: !!document.querySelector('#efflist button.spot-btn[data-spot="GPT-6.3 Astra"]')?.disabled
+    }), C);
+    if (capOpen.spots !== 0 || capOpen.cal !== 0 || capOpen.front !== 0 || !capOpen.verdict.includes("No selected models qualify") || !capOpen.astraDisabled) {
+      bad(`Open curtain on default roster did not stay empty or allowed closed pin: ${JSON.stringify(capOpen)}`);
+    }
+    await page.click('#effbudget [data-cap="any"]');
+
+    // S8: Comparing GPT-6.3 Astra and Claude Opus 5.5 must keep distinct $20 plans separate.
+    const planGate = await page.evaluate(() => {
+      state.cmp.cal = [{ m: "GPT-6.3 Astra", e: "max" }, { m: "Claude Opus 5.5", e: "max" }];
+      renderEffLines();
+      return (document.querySelector("#effreceipt")?.textContent || "").trim();
+    });
+    if (!planGate.includes("ChatGPT Plus") || !planGate.includes("Claude Pro")) {
+      bad(`Plan gate collapsed distinct $20 plans: ${JSON.stringify(planGate)}`);
+    }
+
+    // S10: Swap and Clear serialize caliper state into URL and survive reload.
+    await page.click('#effreceipt [data-cal="swap"]');
+    const swappedUrl = page.url();
+    const swappedPair = await page.locator("#effreceipt .wb-pair").textContent();
+    if (!swappedUrl.includes("cal=claude-opus-5.5@max,gpt-6.3-astra@max")) bad(`Swap did not serialize cal URL: ${swappedUrl}`);
+    const calPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await calPage.goto(swappedUrl, { waitUntil: "load" });
+    if ((await calPage.locator("#effreceipt .wb-pair").textContent()) !== swappedPair) bad("swapped caliper did not survive reload");
+    await calPage.click('#effreceipt [data-cal="clear"]');
+    if (!calPage.url().includes("cal=0")) bad(`Clear did not write cal=0: ${calPage.url()}`);
+    await calPage.reload({ waitUntil: "load" });
+    if (await calPage.locator("#c-effcost .effcal").count() !== 0) bad("cleared caliper (cal=0) did not survive reload");
+    // S10 revalidation: Swap -> hide Max -> Measure from A on Fable Low must not retain hidden Max anchor in URL or display fallback pair.
+    await calPage.goto(url, { waitUntil: "load" });
+    await calPage.click('#effreceipt [data-cal="swap"]');
+    if (!(await calPage.locator('#cmpeff [data-e="max"]').isVisible())) await calPage.click("#cmpeff-menu summary");
+    await calPage.click('#cmpeff [data-e="max"]');
+    await calPage.evaluate(() => setCalAnchor(0, "Claude Fable 5.2", "low"));
+    const reval = await calPage.evaluate(() => ({
+      calParam: new URL(location.href).searchParams.get("cal") || "",
+      pair: (document.querySelector("#effreceipt .wb-pair")?.textContent || "").trim()
+    }));
+    if (reval.calParam.includes("@max") || !reval.calParam.startsWith("claude-fable-5.2@low,") || !reval.pair.includes("Claude Fable 5.2 Low")) {
+      bad(`Measure from A after hiding Max retained hidden anchor: ${JSON.stringify(reval)}`);
+    }
+    // S14: After Clear, Shift+clicking two distinct points (Fable Low then High) creates a caliper and updates URL.
+    await calPage.goto(url, { waitUntil: "load" });
+    await calPage.click('#effreceipt [data-cal="clear"]');
+    const shiftPts = await calPage.evaluate(() => {
+      const ch = effUI.charts["#c-effcost"], b = ch.svg.getBoundingClientRect(), k = b.width / ch.g.W;
+      const xy = (m, e) => { const p = ch.P.find(x => x.m.name === m && x.r.e === e); return [b.left + p.px * k, b.top + p.py * k]; };
+      return [xy("Claude Fable 5.2", "low"), xy("Claude Fable 5.2", "high")];
+    });
+    await calPage.keyboard.down("Shift");
+    await calPage.mouse.click(...shiftPts[0]);
+    await calPage.mouse.click(...shiftPts[1]);
+    await calPage.keyboard.up("Shift");
+    const s14 = await calPage.evaluate(() => ({
+      calCount: document.querySelectorAll("#c-effcost .effcal").length,
+      calParam: new URL(location.href).searchParams.get("cal") || "",
+      pair: (document.querySelector("#effreceipt .wb-pair")?.textContent || "").trim()
+    }));
+    if (s14.calCount !== 1 || s14.calParam !== "claude-fable-5.2@low,claude-fable-5.2@high" || !s14.pair.includes("Claude Fable 5.2 Low")) {
+      bad(`Shift+click two points after Clear did not create caliper: ${JSON.stringify(s14)}`);
+    }
+    // S15: Switching Cost -> Time with Astra Persistent drops @persistent from URL.
+    await calPage.evaluate(() => setCalAnchor(1, "GPT-6.3 Astra", "persistent"));
+    if (!calPage.url().includes("gpt-6.3-astra@persistent")) bad(`Cost chart did not serialize Astra Persistent anchor: ${calPage.url()}`);
+    await selectChart(calPage, "efflat");
+    if (calPage.url().includes("@persistent")) bad(`Switching to Time vs intelligence retained unplottable @persistent in URL: ${calPage.url()}`);
+    // S17: Equal task costs ($1.01 Astra Medium vs $1.01 GPT-6.2 Sol Max) report "Same cost" in both directions.
+    await selectChart(calPage, "effcost");
+    await calPage.evaluate(() => { state.cmp.cal = [{ m: "GPT-6.3 Astra", e: "medium" }, { m: "GPT-6.2 Sol", e: "max" }]; renderEffLines(); });
+    const same1 = (await calPage.locator("#effreceipt").textContent()).trim();
+    await calPage.click('#effreceipt [data-cal="swap"]');
+    const same2 = (await calPage.locator("#effreceipt").textContent()).trim();
+    if (!same1.includes("Same cost") || !same2.includes("Same cost")) bad(`Equal-cost comparison reported misleading ratio: ${JSON.stringify([same1, same2])}`);
+    // S16: At 390x844, Neon Extra High vs Fable Low places caliper tags without overlapping any numbered badge.
+    await calPage.setViewportSize({ width: 390, height: 844 });
+    await calPage.goto(url + "?cal=gemini-4-neon@xhigh,claude-fable-5.2@low", { waitUntil: "load" });
+    const badgeCol = await calPage.evaluate(() => {
+      const tags = [...document.querySelectorAll("#c-effcost .caliper-tag-bg")].map(el => el.getBoundingClientRect());
+      const badges = [...document.querySelectorAll("#c-effcost .effbadge")].map(el => el.getBoundingClientRect());
+      const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) > 0 && Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) > 0;
+      return { tags: tags.length, badges: badges.length, hits: badges.filter(b => tags.some(t => ov(b, t))).length };
+    });
+    if (badgeCol.tags !== 2 || !badgeCol.badges || badgeCol.hits > 0) bad(`390x844 caliper tags overlapped numbered badges: ${JSON.stringify(badgeCol)}`);
+    await calPage.close();
+
+    await page.click('[data-cmp="reset-view"]');
+    if (await page.locator(`${C} .effcal`).count() !== 1) bad("Reset view did not restore the default A<->B caliper");
+
+    // S9: Activating a Spotlight switch with Space preserves keyboard focus on that switch.
+    const fourth = await page.evaluate(() => [...document.querySelectorAll('#efflist button.spot-btn[aria-checked="false"]:not(:disabled)')].find(b => b.closest(".deck-item")?.querySelector("button.deck-row[aria-pressed='true']"))?.dataset.spot);
+    if (fourth) {
+      const sw = page.locator(`#efflist button.spot-btn[data-spot="${fourth}"]`);
+      await sw.focus();
+      await page.keyboard.press("Space");
+      const focusedAfter = await page.evaluate(n => document.activeElement?.matches(`#efflist button.spot-btn[data-spot="${n}"]`), fourth);
+      if (!focusedAfter) bad(`Space on Spotlight switch for ${fourth} dropped keyboard focus`);
+      if (await page.locator(`${C} .effg.spot`).count() !== 4 || !page.url().includes("spot=")) bad("pinning a 4th spotlight model did not update chart and URL");
+      await page.keyboard.press("Space");
+    }
+    await page.click('[data-cmp="reset-view"]');
 
     await page.evaluate(() => effChange(effCands().map(m => m.name)));
-    const many = await page.evaluate(c => ({ lines: document.querySelectorAll(c + " .effg").length, labs: document.querySelectorAll(c + " .efflab").length,
-      note: (document.querySelector(c + " .effmoren") || {}).textContent || "", listed: document.querySelectorAll(c + " .effmore button").length,
-      gap: Math.min(...[...document.querySelectorAll(c + " .efflab rect")].map(r => +r.getAttribute("y")).sort((a, b) => a - b).map((y, i, a) => i ? y - a[i - 1] : 99)) }), C);
-    const miss = many.lines - many.labs;
-    if (miss <= 0) bad("picking every model still labels every line, so the not-labelled count is untested");
-    else if (+(many.note.match(/^\+(\d+) /) || [])[1] !== miss || many.listed !== miss) bad(`${miss} lines have no label but the chart says "${many.note}" and lists ${many.listed}`);
-    if (many.gap < 17.9) bad(`labels are ${many.gap.toFixed(1)} apart, closer than the minimum spacing`);
+    const many = await page.evaluate(c => ({ lines: document.querySelectorAll(c + " .effg").length, labs: document.querySelectorAll(c + " .effpill").length, leaders: document.querySelectorAll(c + " .effleader").length }), C);
+    if (many.lines < 15 || many.labs !== 3 || many.leaders !== 0) bad(`full roster should keep 3 spotlight pills and 0 leader lines: ${JSON.stringify(many)}`);
 
     await toChart();
     const pair = await page.evaluate(c => { const P = effUI.charts[c].P, near = (x, y) => P.reduce((b, p) => Math.hypot(p.px - x, p.py - y) < Math.hypot(b.px - x, b.py - y) ? p : b).i;
@@ -978,6 +1264,7 @@ try {
       if (!before.every(n => afterBulk.includes(n)) || afterBulk.length <= before.length) problems.push("bulk-adding a group cleared or failed to extend the existing picks");
       if (!afterBulk.includes(extra)) problems.push(`case-insensitive search did not add ${extra}`);
       const level = await a.locator("#cmpeff .chip").first().getAttribute("data-e");
+      if (!(await a.locator(`#cmpeff .chip[data-e="${level}"]`).isVisible())) await a.click("#cmpeff-menu summary");
       await a.click(`#cmpeff .chip[data-e="${level}"]`);
       if (await a.getAttribute(`#cmpeff .chip[data-e="${level}"]`, "aria-pressed") !== "false") problems.push("an excluded effort chip is not aria-pressed=false");
       if (await a.locator(`#cmpeff .chip[data-e="${level}"]`).isDisabled()) problems.push("an excluded effort chip reads as unavailable (disabled)");
