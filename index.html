@@ -651,7 +651,6 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
   .cmp.open .picklist h4{margin:14px 6px 4px;font-size:11px}
   .cmp.open .picklist i{width:12px;height:12px}
 }
-/* Board comparison: one model per row, independently scaled metrics. */
 #compare{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 20px}
 .boardtools{display:flex;align-items:center;gap:10px}
 .boardtools h2,#comparetog{font:700 16px Archivo,sans-serif;letter-spacing:-.02em;white-space:nowrap}
@@ -779,7 +778,6 @@ body:has(#p-subs.on #sbtray:not([hidden])) .foot{padding-bottom:92px}
 .taskbars{max-height:62vh;overflow-y:auto;margin-bottom:14px}
 .taskrow:hover .barlab{fill:var(--accent-ink);text-decoration:underline}
 @media(max-width:700px){#tasktools,#tasktools .options{gap:6px}#tasktools select,#tasktools .chip{min-height:38px}#tasktools .chip,#tasktools .seg button{padding-inline:8px;font-size:12px}}
-/* Shared navigation and a viewport-height chart workspace. */
 .top-in{min-height:58px;gap:14px}
 .brand,.headtools,#chartmore{flex:none}
 .chartnav{min-width:0;overflow-x:auto;scrollbar-width:none}
@@ -820,7 +818,6 @@ html[data-tab="quad"] main{width:100%;padding-block:14px;flex:1 1 auto;display:f
 .chartstage .chart-controls .seg button{padding:2px 8px;font-size:11.5px;border-radius:5px}
 .chartstage .chart-controls .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.09)}
 .chartstage #chartmissing{font-size:11px;color:var(--ink-2)}
-/* Frontier Workbench: FT finding headline, Effort Dial + Budget Curtain ribbon, A<->B Delta Receipt */
 .wb-verdict{flex:none;font:600 14.5px/1.38 Archivo,"IBM Plex Sans",sans-serif;letter-spacing:-.015em;color:var(--ink);margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px}
 .wb-verdict[hidden]{display:none}
 .wb-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:5px;font:600 13px/1.3 "IBM Plex Sans",sans-serif;white-space:nowrap}
@@ -2392,7 +2389,6 @@ const CHANGELOG = [
  {d:"31 Aug 2026", items:[["feature","Board launched with 57 models across 29 benchmarks."]]}
 ];
 
-/* ============================== rendering ================================ */
 const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const QL={ind:"Independently run",ven:"Vendor-run / self-reported",unv:"Unverified"};
 
@@ -2490,7 +2486,6 @@ const planBest=p=>[...planPts(p)].sort((a,b)=>b.r.aaii-a.r.aaii||(a.r.cost??1e9)
 const effTag=r=>r.e==="one"?"":" · "+r.e;
 const planReach=(p,m)=>planPts(p).filter(q=>q.m===m).sort((a,b)=>b.r.aaii-a.r.aaii)[0]||null;
 
-// Follow table order until the user selects a comparison set. Search can then find the next model.
 const compared=new Set(), defaultMetrics=["aaii","speed","pricing"], metrics=[...defaultMetrics];
 function metricKeys(lens){
   const keys=[...new Set(["aaii","speed","pricing","ttft","ctx",...BENCH_ORDER.filter(k=>!isArch(k)&&k!=="price"&&k!=="costTask")])];
@@ -2527,7 +2522,6 @@ function renderComparison(rows){
     const tip=esc(`${m.name} · ${label}: ${text} · ${QL[q]}`);
     return `<div class="meter" role="img" aria-label="${tip}" title="${tip}"><i><i style="width:${max?v/max*100:0}%"></i></i><span>${text}${limited?"*":""}${q!=="ind"?`<i class="q ${q}"></i>`:""}</span></div>`;
   };
-  // Only the embedded dataset supplies labels and values; filter text never enters this markup.
   host.innerHTML=`<div class="compareline metrichead"><span>Model</span>${cols.map(c=>c.head).join("")}</div>`+
     list.map(m=>`<div class="compareline"><div class="comparemodel">${n?`<button type="button" data-remove="${esc(m.name)}" aria-label="Remove ${esc(m.name)}">×</button>`:""}${esc(m.name)}</div>${cols.map(c=>bar(m,c)).join("")}</div>`).join("");
   if(!list.length) host.replaceChildren();
@@ -2761,7 +2755,6 @@ function scatterSvg(pts,o){
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria)}">`;
   const ticks=o.linear?niceTicks(x0,x1,4):logTicks(x0,x1);
   pickTicks(ticks,X,o.xfmt).forEach(v=>{s+=`<text class="axlab" x="${X(v).toFixed(1)}" y="${mt+ih+18}" text-anchor="middle">${o.xfmt(v)}</text>`;});
-  // Narrow comparisons can have fractional tick steps. Never round adjacent ticks to the same label.
   niceTicks(y0,y1).forEach(v=>{const label=String(o.yfmt(v)).replace(/^-?\d+(?:\.\d+)?/,String(v));
     s+=`<line class="gridline" x1="${ml}" y1="${Y(v).toFixed(1)}" x2="${ml+iw}" y2="${Y(v).toFixed(1)}"/><text class="axlab" x="${ml-10}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end">${label}</text>`;});
   s+=`<line class="axline" x1="${ml}" y1="${mt+ih}" x2="${ml+iw}" y2="${mt+ih}"/>`;
@@ -2816,7 +2809,6 @@ function rosterColor(m,roster){
   return `color-mix(in srgb, light-dark(hsl(${hue} 72% ${light}%), hsl(${hue} 72% 66%)) ${mix.toFixed(2)}%, var(--ink))`;
 }
 const idFill=m=>modelColor(m);
-// Use a single accent for rankings; reserve identity colours for picks and overlapping series.
 const rankFill=m=>curTab()==="quad"||compared.size?modelColor(m):"var(--accent)";
 
 function renderQuad(rows){
@@ -3115,7 +3107,6 @@ function keepView(fn){
   secY=scrollY;
 }
 function effChange(names,clearAll=false){
-  // Preserve selected models without an effort series when editing the plotted subset.
   const keep=clearAll?[]:[...compared].filter(n=>!state.effSel.has(n));
   compared.clear(); [...keep,...names].forEach(n=>{if(Object.hasOwn(byName,n)) compared.add(n);});
   state.cmp.spot=(state.cmp.spot||[]).filter(n=>compared.has(n));
@@ -3585,7 +3576,6 @@ function effLines(hostSel,keySel,pick,xk,o){
         +`<circle class="effbadge" cx="${f1(bx)}" cy="${f1(by)}" r="9" stroke="${o.col}"/>`
         +`<text class="endnum" x="${f1(bx)}" y="${f1(by+3.5)}" text-anchor="middle">${i+1}</text></g>`;});
   }else if(lab){
-    // Collision-free direct pills for Spotlight models only — zero horizontal leader lines.
     const placed=[], spotEnds=ends.filter(e=>e.isSpot).sort((a,b)=>spotOrder.indexOf(a.name)-spotOrder.indexOf(b.name));
     const hitsHard=(box,padP=5,padC=4)=>placed.some(o=>wbBoxOverlap(box,o,padP))||calObstacles.some(o=>wbBoxOverlap(box,o,padC));
     const scoreBox=(box,ax,ay,aPen)=>{
@@ -3780,7 +3770,6 @@ const AA_TASK_CHARTS=[
   {id:"taskcost",get:r=>r.intelligenceIndexCostPerTask?.cost.total,title:"USD per weighted Index task",format:v=>v===0?"$0":"$"+(+v.toPrecision(4))},
   {id:"tasktotal",get:r=>r.intelligenceIndexCost?.total,title:"USD to run AA's Index evaluation workload",format:v=>v===0?"$0":money(v)}
 ];
-// Resolve releases by the cited AA permalink, not a fuzzy match on display names.
 const aaReleases=new Map(AA_TASK_SNAPSHOT.rows.flatMap(r=>[[r.slug,r.release.slug],[r.release.slug,r.release.slug]]));
 const aaReleaseFor=new Map(MODELS.map(m=>[m,aaReleases.get(m.s.aaii?.[2]?.match(/artificialanalysis\.ai\/models\/([\w.-]+)/)?.[1])]));
 function aaScope(){
@@ -3805,13 +3794,11 @@ function aaTaskSidebar(rows){
   const plotted=new Set(rows.map(r=>r.release.slug));
   chartOmissions(chartModels().filter(m=>plotted.has(aaReleaseFor.get(m))));
 }
-// The scatter controls share the effort charts' scale, labels and frontier preferences.
 const taskView={bars:false,group:true,asc:false};
 for(const [id,target,key,value] of [["bars",taskView,"bars",true],["scatter",taskView,"bars",false],["group",taskView,"group"],["asc",taskView,"asc"],
   ["linear",state.cmp,"linear",true],["log",state.cmp,"linear",false],["pareto",state.cmp,"pareto"],["labels",state.cmp,"labels"]]){
   $("#task"+id).onclick=()=>{target[key]=value??!target[key]; renderAATasks(); syncURL();};
 }
-// Only embedded AA data enters the SVG. Escape all names, setting labels and tooltip HTML.
 function taskBarSvg(rows,c,host){
   const {group,asc}=taskView, groups=new Map();
   for(const r of rows){
@@ -3967,7 +3954,6 @@ function benchGroupKeys(g){
   }
   return [...new Set(keys)].filter(k=>!isArch(k));
 }
-// Only catalog IDs and numerical measurements enter the markup; escape all embedded labels and notes.
 function buildHeatmap(rows){
   const keys=benchGroupKeys(hmState.group);
   if(!rows.length) return '<p class="empty">Nothing matches those filters.</p>';
@@ -4152,7 +4138,6 @@ function barSvg(d,k,host){
   return s+(anyVen?`<p class="bmeta" style="margin-top:6px">Hatched bars marked * are vendor-reported or unverified. Hover or select a bar for source details.</p>`:"");
 }
 
-// Editorial notes checked by scripts/check-data.mjs, not rendered in the UI.
 const CAVEATS=[
  ["A subscription price does not say how much you get","Vendors publish what a plan costs and which models it includes, but rarely the size of its allowance. Anthropic, Google and xAI state limits as multiples of another tier, OpenAI gives message ranges for Plus and no numbers for Pro, and none of them publishes a weekly total. So the board never says how many tasks a flat-rate plan covers, and the Pareto frontier of plans ranks what a fee unlocks, not how long it lasts."],
  ["Usage per task is a stand-in, not a meter","On the Subscriptions tab the usage axis is Artificial Analysis's cost per Index task at API list prices. No flat-rate subscription bills that figure. It is used because vendors say plan usage is counted in tokens and weighted by model: Google's Antigravity quota varies with the amount of work the agent does, OpenAI's credit rates keep the ratios of its API prices, and Anthropic says Fable and higher effort use limits faster. Caching, off-peak rates and plan-specific weights can move the real draw, so read it as a ranking of settings inside one plan."],
@@ -4472,7 +4457,6 @@ function renderSheet(){
     ["Past the limit",p=>`<span class="gt">${esc(planFam(p).over)}</span>`],
     ["Source",p=>`<a href="${planFam(p).url}" target="_blank" rel="noopener">${esc(planFam(p).url.replace(/^https:\/\//,""))}</a>`]];
   const g=$("#sbgrid"), more=$(".gmore",g);
-  // Grid layout changes rebuild the disclosure. Restore by position, since plans may share a URL.
   const controls=".gmore summary,.gmore a", focus=$$(controls,g).indexOf(document.activeElement);
   hideTip();
   if(innerWidth<=860||innerWidth<160+ps.length*240){
@@ -4788,7 +4772,6 @@ function syncURL(){
   if(t==="board"&&!compared.size&&!state.noEffort) state.tableChartScope=filtersOn()?filtered().map(m=>m.name):null;
   const names=compared.size||state.noEffort?[...compared]:state.tableChartScope;
   const modelsQ=names&&(names.length===MODELS.length?"all":names.map(slug).join(","));
-  // Table filters aren't in the URL, so the scope they imply rides only on the chart links from the Table.
   const linkOnly=t==="board"&&state.tableChartScope&&names===state.tableChartScope;
   if(names&&!linkOnly) q.push("models="+modelsQ);
   if(state.tableChartScope&&!linkOnly) q.push("scope=table");
@@ -4862,7 +4845,6 @@ function urlApply(){
   (p.get("metrics")||"").split(",").slice(0,metrics.length).forEach((k,i)=>{if(allowed.includes(k)) metrics[i]=k;});
   state.taskEffort=AA_TASK_SNAPSHOT.rows.some(r=>aaTaskEffort(r)===p.get("setting"))?p.get("setting"):"all";
   if(EFF_ORDER.includes(p.get("level"))) state.effLv=p.get("level");
-  // Keep filter-derived selections replaceable by the next Table search after reload.
   if(names&&p.get("scope")==="table") state.tableChartScope=names;
   effInit(state.tableChartScope?null:names);
   (p.get("hide")||"").split(",").forEach(e=>EFF_ORDER.includes(e)&&c.hideEff.add(e));

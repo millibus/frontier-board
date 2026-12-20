@@ -209,7 +209,6 @@ try {
     if (!(await page.locator(row).isVisible())) problems.push(`${name} is missing from the default Board`);
     const aged = await browser.newPage();
     try {
-      // Eliminate the release, Index and subscription exemptions without changing the real data.
       const fixture = html.replace("const ARCHIVE=", `{
         const name=${JSON.stringify(name)}, model=MODELS.find(m=>m.name===name);
         model.rel="2000-01-01";
@@ -914,7 +913,6 @@ try {
     if (n1 !== iso.n - lvl.n) bad(`hiding ${lvl.e} left ${n1} points, expected ${iso.n - lvl.n}`);
     await page.evaluate(() => { state.cmp = { linear: false, pareto: false, labels: true, hideEff: new Set(), dial: "all", cap: "any", spot: [], cal: null }; renderEffLines(); });
 
-    // Frontier Workbench: zero horizontal leader lines, Spotlight + Ghost Field, Effort Dial, Budget Curtain, A<->B Caliper.
     const wb = await page.evaluate(c => ({
       leaders: document.querySelectorAll(c + " .effleader").length,
       spots: document.querySelectorAll(c + " .effg.spot").length,
@@ -928,7 +926,6 @@ try {
     if (wb.spots !== 3 || wb.ghosts < 5 || wb.pills !== 3) bad(`unexpected Spotlight/Ghost split: ${JSON.stringify(wb)}`);
     if (wb.cal !== 1 || !wb.verdict || !wb.receipt.includes("Index Δ")) bad(`missing verdict headline or A<->B caliper receipt: ${JSON.stringify(wb)}`);
 
-    // S1: SVG (and narrow-desktop .effnums legend) never overlaps #effreceipt at 1280x800, 1024x720, or 820x720, and Swap/Clear remain clickable.
     for (const [vw, vh] of [[1280, 800], [1024, 720], [820, 720]]) {
       const vpPage = await browser.newPage({ viewport: { width: vw, height: vh } });
       vpPage.on("pageerror", e => bad(`viewport ${vw}x${vh} pageerror: ${e.message}`));
@@ -952,7 +949,6 @@ try {
       await vpPage.click('#effreceipt [data-cal="clear"]');
       if (await vpPage.locator("#c-effcost .effcal").count() !== 0 || new URL(vpPage.url()).searchParams.get("cal") !== "0") bad(`${vw}x${vh}: Clear click did not dismiss caliper and record cal=0`);
 
-      // S2 & S12 & S13: At 1024x720, check 4-pill collision avoidance AND Time vs intelligence -> Low A/B tag separation + fractional Wait Δ.
       if (vw === 1024) {
         await vpPage.click('[data-cmp="reset-view"]');
         await vpPage.click('#effdial [data-dial="high"]');
@@ -991,7 +987,6 @@ try {
           bad(`1024x720 High + Carbon/Neon pills overlapped or clipped: ${JSON.stringify(pillCheck)}`);
         }
 
-        // S12 & S13: Time vs intelligence -> Low has non-overlapping A/B tags, no pill-tag collision, and fractional Wait Δ (+0.32s).
         await vpPage.click('[data-cmp="reset-view"]');
         await selectChart(vpPage, "efflat");
         await vpPage.click('#effdial [data-dial="low"]');
@@ -1020,7 +1015,6 @@ try {
     }), C);
     if (!highSlice.url.includes("effort=high") || highSlice.dots !== highSlice.series || !highSlice.comets) bad(`Effort Dial High slice failed: ${JSON.stringify(highSlice)}`);
 
-    // S5: Medium effort ranks Gemini 4 Carbon (58.4) ahead of GPT-6.3 Astra (57.2).
     await page.click('#effdial [data-dial="medium"]');
     const medCheck = await page.evaluate(c => ({
       spots: [...document.querySelectorAll(c + " .effg.spot")].map(g => g.dataset.m),
@@ -1030,7 +1024,6 @@ try {
       bad(`Medium effort did not rank Gemini 4 Carbon (58.4) as leader: ${JSON.stringify(medCheck)}`);
     }
 
-    // S6 & S7: Max effort chart spotlight matches Models deck 1:1 and omission/context counts match drawn count.
     await page.click('#effdial [data-dial="max"]');
     const maxCheck = await page.evaluate(c => {
       const drawn = document.querySelectorAll(c + " .effg").length;
@@ -1044,7 +1037,6 @@ try {
     if (maxCheck.missing !== `${maxCheck.total - maxCheck.drawn} unplotted` || !maxCheck.ctx.includes(`${maxCheck.drawn} of ${maxCheck.total} picked models drawn`)) {
       bad(`Max effort omission or context count mismatch: ${JSON.stringify(maxCheck)}`);
     }
-    // S7 full-roster check: Show all + Max uses full selection denominator (114) matching drawn + unplotted.
     await page.click("#show-all-models");
     const allMaxCheck = await page.evaluate(c => ({
       drawn: document.querySelectorAll(c + " .effg").length,
@@ -1067,7 +1059,6 @@ try {
     }), C);
     if (!cap20.url.includes("cap=20") || !cap20.out || cap20.front !== 1 || !cap20.verdict.includes("Under $20/mo")) bad(`Budget Curtain <=$20 failed: ${JSON.stringify(cap20)}`);
 
-    // S11: Under <=$20 curtain, Grok 4.7 Extra High's receipt plan gate shows $10 GitHub Copilot Pro (within cap), NOT $30 X Premium.
     const grokCap20 = await page.evaluate(() => {
       effChange([...chartModels().map(m => m.name), "Grok 4.7"], true);
       state.cmp.cap = "20";
@@ -1083,7 +1074,6 @@ try {
       bad(`<=$20 curtain receipt showed over-cap plan for Grok 4.7 Extra High: ${JSON.stringify(grokCap20)}`);
     }
 
-    // S3: <=$5 curtain respects per-effort plan eligibility (Gemini 4 Hydrogen reaches High 51 on Google AI Plus, NOT Extra high 54.1).
     await page.click('#effbudget [data-cap="5"]');
     const cap5 = await page.evaluate(c => ({
       verdict: (document.querySelector("#effverdict")?.textContent || "").trim(),
@@ -1095,7 +1085,6 @@ try {
       bad(`<=$5 curtain recommended ineligible effort (>High) for Gemini 4 Hydrogen: ${JSON.stringify(cap5)}`);
     }
 
-    // S4: Open curtain on proprietary default roster shows honest empty state (never closed models) and blocks manual pin bypass.
     await page.click('#effbudget [data-cap="open"]');
     const capOpen = await page.evaluate(c => ({
       spots: document.querySelectorAll(c + " .effg.spot").length,
@@ -1109,7 +1098,6 @@ try {
     }
     await page.click('#effbudget [data-cap="any"]');
 
-    // S8: Comparing GPT-6.3 Astra and Claude Opus 5.5 must keep distinct $20 plans separate.
     const planGate = await page.evaluate(() => {
       state.cmp.cal = [{ m: "GPT-6.3 Astra", e: "max" }, { m: "Claude Opus 5.5", e: "max" }];
       renderEffLines();
@@ -1119,7 +1107,6 @@ try {
       bad(`Plan gate collapsed distinct $20 plans: ${JSON.stringify(planGate)}`);
     }
 
-    // S10: Swap and Clear serialize caliper state into URL and survive reload.
     await page.click('#effreceipt [data-cal="swap"]');
     const swappedUrl = page.url();
     const swappedPair = await page.locator("#effreceipt .wb-pair").textContent();
@@ -1131,7 +1118,6 @@ try {
     if (!calPage.url().includes("cal=0")) bad(`Clear did not write cal=0: ${calPage.url()}`);
     await calPage.reload({ waitUntil: "load" });
     if (await calPage.locator("#c-effcost .effcal").count() !== 0) bad("cleared caliper (cal=0) did not survive reload");
-    // S10 revalidation: Swap -> hide Max -> Measure from A on Fable Low must not retain hidden Max anchor in URL or display fallback pair.
     await calPage.goto(url, { waitUntil: "load" });
     await calPage.click('#effreceipt [data-cal="swap"]');
     if (!(await calPage.locator('#cmpeff [data-e="max"]').isVisible())) await calPage.click("#cmpeff-menu summary");
@@ -1144,7 +1130,6 @@ try {
     if (reval.calParam.includes("@max") || !reval.calParam.startsWith("claude-fable-5.2@low,") || !reval.pair.includes("Claude Fable 5.2 Low")) {
       bad(`Measure from A after hiding Max retained hidden anchor: ${JSON.stringify(reval)}`);
     }
-    // S14: After Clear, Shift+clicking two distinct points (Fable Low then High) creates a caliper and updates URL.
     await calPage.goto(url, { waitUntil: "load" });
     await calPage.click('#effreceipt [data-cal="clear"]');
     const shiftPts = await calPage.evaluate(() => {
@@ -1164,19 +1149,16 @@ try {
     if (s14.calCount !== 1 || s14.calParam !== "claude-fable-5.2@low,claude-fable-5.2@high" || !s14.pair.includes("Claude Fable 5.2 Low")) {
       bad(`Shift+click two points after Clear did not create caliper: ${JSON.stringify(s14)}`);
     }
-    // S15: Switching Cost -> Time with Astra Persistent drops @persistent from URL.
     await calPage.evaluate(() => setCalAnchor(1, "GPT-6.3 Astra", "persistent"));
     if (!calPage.url().includes("gpt-6.3-astra@persistent")) bad(`Cost chart did not serialize Astra Persistent anchor: ${calPage.url()}`);
     await selectChart(calPage, "efflat");
     if (calPage.url().includes("@persistent")) bad(`Switching to Time vs intelligence retained unplottable @persistent in URL: ${calPage.url()}`);
-    // S17: Equal task costs ($1.01 Astra Medium vs $1.01 GPT-6.2 Sol Max) report "Same cost" in both directions.
     await selectChart(calPage, "effcost");
     await calPage.evaluate(() => { state.cmp.cal = [{ m: "GPT-6.3 Astra", e: "medium" }, { m: "GPT-6.2 Sol", e: "max" }]; renderEffLines(); });
     const same1 = (await calPage.locator("#effreceipt").textContent()).trim();
     await calPage.click('#effreceipt [data-cal="swap"]');
     const same2 = (await calPage.locator("#effreceipt").textContent()).trim();
     if (!same1.includes("Same cost") || !same2.includes("Same cost")) bad(`Equal-cost comparison reported misleading ratio: ${JSON.stringify([same1, same2])}`);
-    // S16: At 390x844, Neon Extra High vs Fable Low places caliper tags without overlapping any numbered badge.
     await calPage.setViewportSize({ width: 390, height: 844 });
     await calPage.goto(url + "?cal=gemini-4-neon@xhigh,claude-fable-5.2@low", { waitUntil: "load" });
     const badgeCol = await calPage.evaluate(() => {
@@ -1191,7 +1173,6 @@ try {
     await page.click('[data-cmp="reset-view"]');
     if (await page.locator(`${C} .effcal`).count() !== 1) bad("Reset view did not restore the default A<->B caliper");
 
-    // S9: Activating a Spotlight switch with Space preserves keyboard focus on that switch.
     const fourth = await page.evaluate(() => [...document.querySelectorAll('#efflist button.spot-btn[aria-checked="false"]:not(:disabled)')].find(b => b.closest(".deck-item")?.querySelector("button.deck-row[aria-pressed='true']"))?.dataset.spot);
     if (fourth) {
       const sw = page.locator(`#efflist button.spot-btn[data-spot="${fourth}"]`);
