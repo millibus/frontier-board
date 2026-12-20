@@ -928,6 +928,67 @@ try {
     if (wb.spots !== 3 || wb.ghosts < 5 || wb.pills !== 3) bad(`unexpected Spotlight/Ghost split: ${JSON.stringify(wb)}`);
     if (wb.cal !== 1 || !wb.verdict || !wb.receipt.includes("Index Δ")) bad(`missing verdict headline or A<->B caliper receipt: ${JSON.stringify(wb)}`);
 
+    // S1: SVG never overlaps #effreceipt at 1280x800 or 1024x720, and Swap/Clear remain clickable.
+    for (const [vw, vh] of [[1280, 800], [1024, 720]]) {
+      const vpPage = await browser.newPage({ viewport: { width: vw, height: vh } });
+      vpPage.on("pageerror", e => bad(`viewport ${vw}x${vh} pageerror: ${e.message}`));
+      await vpPage.goto(url, { waitUntil: "load" });
+      await vpPage.evaluate(() => document.fonts.ready);
+      const geom = await vpPage.evaluate(() => {
+        const svg = document.querySelector("#c-effcost svg").getBoundingClientRect();
+        const rec = document.querySelector("#effreceipt").getBoundingClientRect();
+        const swap = document.querySelector('#effreceipt [data-cal="swap"]').getBoundingClientRect();
+        const hit = document.elementFromPoint(swap.left + swap.width / 2, swap.top + swap.height / 2);
+        return { svgBottom: svg.bottom, recTop: rec.top, hitSwap: !!hit?.closest('[data-cal="swap"]') };
+      });
+      if (geom.svgBottom > geom.recTop + 0.5 || !geom.hitSwap) bad(`${vw}x${vh}: SVG overlapped #effreceipt or intercepted Swap (${JSON.stringify(geom)})`);
+      await vpPage.click('#effreceipt [data-cal="swap"]');
+      if (!new URL(vpPage.url()).searchParams.get("cal")) bad(`${vw}x${vh}: Swap click did not update cal URL param`);
+      await vpPage.click('#effreceipt [data-cal="clear"]');
+      if (await vpPage.locator("#c-effcost .effcal").count() !== 0 || new URL(vpPage.url()).searchParams.get("cal") !== "0") bad(`${vw}x${vh}: Clear click did not dismiss caliper and record cal=0`);
+
+      // S2: At 1024x720, High + spotlighting both Gemini 4 Carbon and Gemini 4 Neon (4 pills) must produce zero overlapping pills or caliper collisions.
+      if (vw === 1024) {
+        await vpPage.click('[data-cmp="reset-view"]');
+        await vpPage.click('#effdial [data-dial="high"]');
+        for (const name of ["Gemini 4 Carbon", "Gemini 4 Neon"]) {
+          const btn = vpPage.locator(`#efflist button.spot-btn[data-spot="${name}"]`);
+          if ((await btn.getAttribute("aria-checked")) === "false") await btn.click();
+        }
+        const pillCheck = await vpPage.evaluate(() => {
+          const pills = [...document.querySelectorAll("#c-effcost .effpill")].map(g => {
+            const r = g.querySelector(".effpill-bg").getBoundingClientRect();
+            const t = g.querySelector(".effpill-txt").getBoundingClientRect();
+            return { m: g.dataset.m, x: r.left, y: r.top, r: r.right, b: r.bottom, textFits: t.right <= r.right + 1 };
+          });
+          const tags = [...document.querySelectorAll("#c-effcost .caliper-tag-bg")].map(el => {
+            const r = el.getBoundingClientRect();
+            return { x: r.left, y: r.top, r: r.right, b: r.bottom };
+          });
+          const overlaps = [];
+          for (let i = 0; i < pills.length; i++) {
+            for (let j = i + 1; j < pills.length; j++) {
+              const a = pills[i], b = pills[j];
+              const ox = Math.max(0, Math.min(a.r, b.r) - Math.max(a.x, b.x));
+              const oy = Math.max(0, Math.min(a.b, b.b) - Math.max(a.y, b.y));
+              if (ox > 0 && oy > 0) overlaps.push({ a: a.m, b: b.m, ox: Math.round(ox), oy: Math.round(oy) });
+            }
+            for (const tag of tags) {
+              const a = pills[i];
+              const ox = Math.max(0, Math.min(a.r, tag.r) - Math.max(a.x, tag.x));
+              const oy = Math.max(0, Math.min(a.b, tag.b) - Math.max(a.y, tag.y));
+              if (ox > 0 && oy > 0) overlaps.push({ a: a.m, b: "caliper-tag", ox: Math.round(ox), oy: Math.round(oy) });
+            }
+          }
+          return { count: pills.length, names: pills.map(p => p.m), overlaps, clipped: pills.filter(p => !p.textFits).map(p => p.m) };
+        });
+        if (pillCheck.count !== 4 || !pillCheck.names.includes("Gemini 4 Carbon") || !pillCheck.names.includes("Gemini 4 Neon") || pillCheck.overlaps.length || pillCheck.clipped.length) {
+          bad(`1024x720 High + Carbon/Neon pills overlapped or clipped: ${JSON.stringify(pillCheck)}`);
+        }
+      }
+      await vpPage.close();
+    }
+
     await page.click('#effdial [data-dial="high"]');
     const highSlice = await page.evaluate(c => ({
       url: location.search,
@@ -936,6 +997,31 @@ try {
       series: document.querySelectorAll(c + " .effg").length
     }), C);
     if (!highSlice.url.includes("effort=high") || highSlice.dots !== highSlice.series || !highSlice.comets) bad(`Effort Dial High slice failed: ${JSON.stringify(highSlice)}`);
+
+    // S5: Medium effort ranks Gemini 4 Carbon (58.4) ahead of GPT-6.3 Astra (57.2).
+    await page.click('#effdial [data-dial="medium"]');
+    const medCheck = await page.evaluate(c => ({
+      spots: [...document.querySelectorAll(c + " .effg.spot")].map(g => g.dataset.m),
+      verdict: (document.querySelector("#effverdict")?.textContent || "").trim()
+    }), C);
+    if (!medCheck.spots.includes("Gemini 4 Carbon") || !medCheck.verdict.includes("Gemini 4 Carbon") || !medCheck.verdict.includes("58.4")) {
+      bad(`Medium effort did not rank Gemini 4 Carbon (58.4) as leader: ${JSON.stringify(medCheck)}`);
+    }
+
+    // S6 & S7: Max effort chart spotlight matches Models deck 1:1 and omission/context counts match drawn count.
+    await page.click('#effdial [data-dial="max"]');
+    const maxCheck = await page.evaluate(c => {
+      const drawn = document.querySelectorAll(c + " .effg").length;
+      const chartSpots = [...document.querySelectorAll(c + " .effg.spot")].map(g => g.dataset.m).sort();
+      const deckSpots = [...document.querySelectorAll('#efflist .spot-btn[aria-checked="true"]')].map(b => b.dataset.spot).sort();
+      const missing = (document.querySelector("#chartmissing")?.textContent || "").trim();
+      const ctx = (document.querySelector("#effctx-cost")?.textContent || "").trim();
+      return { drawn, total: chartModels().length, chartSpots, deckSpots, missing, ctx };
+    }, C);
+    if (JSON.stringify(maxCheck.chartSpots) !== JSON.stringify(maxCheck.deckSpots)) bad(`Max effort chart/deck spotlight mismatch: ${JSON.stringify(maxCheck)}`);
+    if (maxCheck.missing !== `${maxCheck.total - maxCheck.drawn} unplotted` || !maxCheck.ctx.includes(`${maxCheck.drawn} of `)) {
+      bad(`Max effort omission or context count mismatch: ${JSON.stringify(maxCheck)}`);
+    }
     await page.click('#effdial [data-dial="all"]');
 
     await page.click('#effbudget [data-cap="20"]');
@@ -946,18 +1032,70 @@ try {
       verdict: (document.querySelector("#effverdict")?.textContent || "").trim()
     }), C);
     if (!cap20.url.includes("cap=20") || !cap20.out || cap20.front !== 1 || !cap20.verdict.includes("Under $20/mo")) bad(`Budget Curtain <=$20 failed: ${JSON.stringify(cap20)}`);
+
+    // S3: <=$5 curtain respects per-effort plan eligibility (Gemini 4 Hydrogen reaches High 51 on Google AI Plus, NOT Extra high 54.1).
+    await page.click('#effbudget [data-cap="5"]');
+    const cap5 = await page.evaluate(c => ({
+      verdict: (document.querySelector("#effverdict")?.textContent || "").trim(),
+      receipt: (document.querySelector("#effreceipt")?.textContent || "").trim(),
+      front: (document.querySelector(c + " .efffrontlist")?.textContent || "").trim(),
+      outPts: document.querySelectorAll(c + ' .effg[data-m="Gemini 4 Hydrogen"] .effpt.budget-out').length
+    }), C);
+    if (cap5.verdict.includes("54.1") || cap5.front.includes("54.1") || !cap5.verdict.includes("51") || cap5.outPts < 1) {
+      bad(`<=$5 curtain recommended ineligible effort (>High) for Gemini 4 Hydrogen: ${JSON.stringify(cap5)}`);
+    }
+
+    // S4: Open curtain on proprietary default roster shows honest empty state (never closed models) and blocks manual pin bypass.
+    await page.click('#effbudget [data-cap="open"]');
+    const capOpen = await page.evaluate(c => ({
+      spots: document.querySelectorAll(c + " .effg.spot").length,
+      cal: document.querySelectorAll(c + " .effcal").length,
+      front: document.querySelectorAll(c + " .efffront").length,
+      verdict: (document.querySelector("#effverdict")?.textContent || "").trim(),
+      astraDisabled: !!document.querySelector('#efflist button.spot-btn[data-spot="GPT-6.3 Astra"]')?.disabled
+    }), C);
+    if (capOpen.spots !== 0 || capOpen.cal !== 0 || capOpen.front !== 0 || !capOpen.verdict.includes("No selected models qualify") || !capOpen.astraDisabled) {
+      bad(`Open curtain on default roster did not stay empty or allowed closed pin: ${JSON.stringify(capOpen)}`);
+    }
     await page.click('#effbudget [data-cap="any"]');
 
-    await page.click('#effreceipt [data-cal="clear"]');
-    if (await page.locator(`${C} .effcal`).count()) bad("Clear did not dismiss the A<->B caliper");
+    // S8: Comparing GPT-6.3 Astra and Claude Opus 5.5 must keep distinct $20 plans separate.
+    const planGate = await page.evaluate(() => {
+      state.cmp.cal = [{ m: "GPT-6.3 Astra", e: "max" }, { m: "Claude Opus 5.5", e: "max" }];
+      renderEffLines();
+      return (document.querySelector("#effreceipt")?.textContent || "").trim();
+    });
+    if (!planGate.includes("ChatGPT Plus") || !planGate.includes("Claude Pro")) {
+      bad(`Plan gate collapsed distinct $20 plans: ${JSON.stringify(planGate)}`);
+    }
+
+    // S10: Swap and Clear serialize caliper state into URL and survive reload.
+    await page.click('#effreceipt [data-cal="swap"]');
+    const swappedUrl = page.url();
+    const swappedPair = await page.locator("#effreceipt .wb-pair").textContent();
+    if (!swappedUrl.includes("cal=claude-opus-5.5@max,gpt-6.3-astra@max")) bad(`Swap did not serialize cal URL: ${swappedUrl}`);
+    const calPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await calPage.goto(swappedUrl, { waitUntil: "load" });
+    if ((await calPage.locator("#effreceipt .wb-pair").textContent()) !== swappedPair) bad("swapped caliper did not survive reload");
+    await calPage.click('#effreceipt [data-cal="clear"]');
+    if (!calPage.url().includes("cal=0")) bad(`Clear did not write cal=0: ${calPage.url()}`);
+    await calPage.reload({ waitUntil: "load" });
+    if (await calPage.locator("#c-effcost .effcal").count() !== 0) bad("cleared caliper (cal=0) did not survive reload");
+    await calPage.close();
+
     await page.click('[data-cmp="reset-view"]');
     if (await page.locator(`${C} .effcal`).count() !== 1) bad("Reset view did not restore the default A<->B caliper");
 
-    const fourth = await page.evaluate(() => [...document.querySelectorAll('#efflist button.spot-btn[aria-checked="false"]')].find(b => b.closest(".deck-item")?.querySelector("button.deck-row[aria-pressed='true']"))?.dataset.spot);
+    // S9: Activating a Spotlight switch with Space preserves keyboard focus on that switch.
+    const fourth = await page.evaluate(() => [...document.querySelectorAll('#efflist button.spot-btn[aria-checked="false"]:not(:disabled)')].find(b => b.closest(".deck-item")?.querySelector("button.deck-row[aria-pressed='true']"))?.dataset.spot);
     if (fourth) {
-      await page.click(`#efflist button.spot-btn[data-spot="${fourth}"]`);
+      const sw = page.locator(`#efflist button.spot-btn[data-spot="${fourth}"]`);
+      await sw.focus();
+      await page.keyboard.press("Space");
+      const focusedAfter = await page.evaluate(n => document.activeElement?.matches(`#efflist button.spot-btn[data-spot="${n}"]`), fourth);
+      if (!focusedAfter) bad(`Space on Spotlight switch for ${fourth} dropped keyboard focus`);
       if (await page.locator(`${C} .effg.spot`).count() !== 4 || !page.url().includes("spot=")) bad("pinning a 4th spotlight model did not update chart and URL");
-      await page.click(`#efflist button.spot-btn[data-spot="${fourth}"]`);
+      await page.keyboard.press("Space");
     }
     await page.click('[data-cmp="reset-view"]');
 
