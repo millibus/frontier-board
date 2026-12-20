@@ -903,7 +903,7 @@ html[data-tab="quad"] .foot-in{padding-top:7px;flex-direction:row;justify-conten
   html[data-tab="quad"] main{min-height:0}
   .chartstage>.card:is(#ch-effcost,#ch-efflat){min-height:100%;height:auto;display:flex;flex-direction:column}
   .chartstage>.card:is(#ch-effcost,#ch-efflat)>:not(#c-effcost):not(#c-efflat){flex:0 0 auto}
-  #c-effcost,#c-efflat{flex:1 1 0;min-height:220px}
+  #c-effcost,#c-efflat{flex:1 0 auto;min-height:220px}
   .chartaside #cmp{height:100%;display:flex;flex-direction:column}
   .chartaside .cmpbody{min-height:0;flex:1}
   .chartaside .picklist{overflow:auto;min-height:0}
@@ -3012,7 +3012,7 @@ function pointInCap(m,e,cap){
   return !!cheapPlanForPoint(m.name,e,cap);
 }
 function pointPlanInfo(m,e,cap){
-  const p=cheapPlanForPoint(m.name,e,cap==="mine"?"mine":null);
+  const p=cheapPlanForPoint(m.name,e,cap)||cheapPlanForPoint(m.name,e,null);
   if(p) return {id:p.id, full:`${usd(p.usd)} ${planName(p)}`};
   return m.open?{id:"__open",full:"Open weights"}:{id:"__api",full:"API only"};
 }
@@ -3136,7 +3136,7 @@ function effBulk(k){
 }
 function cmpSet(k,v){
   const c=state.cmp;
-  if(k==="hide"){ c.hideEff.has(v)?c.hideEff.delete(v):c.hideEff.add(v); if(c.dial!=="all"&&c.hideEff.has(c.dial)) c.dial="all"; }
+  if(k==="hide"){ c.hideEff.has(v)?c.hideEff.delete(v):c.hideEff.add(v); if(c.dial!=="all"&&c.hideEff.has(c.dial)) c.dial="all"; if(Array.isArray(c.cal)&&c.cal.some(a=>!a||c.hideEff.has(a.e))) c.cal=null; }
   else if(k==="dial"){ c.dial=v; if(v!=="all") c.hideEff.delete(v); c.cal=null; }
   else if(k==="cap"){ c.cap=v; c.spot=[]; c.cal=null; }
   else c[k]=v;
@@ -3316,18 +3316,18 @@ const cmpSheet={open:false,from:null,y:0,mq:matchMedia("(max-width:700px)"),
 function renderEffCost(){
   if(!state.effSel) effInit();
   renderEffPicker();
-  const pick=[...state.effSel].map(n=>MODELS.find(m=>m.name===n));
+  const allPick=chartModels(), pick=[...state.effSel].map(n=>MODELS.find(m=>m.name===n));
   effLines("#c-effcost","#effkey2",pick,"cost",{fmt:money,title:"Cost per Intelligence Index task — log scale",
     aria:"Intelligence against cost per task at each effort level"});
-  effContext("#effctx-cost",pick,"cost","cost per index task");
+  effContext("#effctx-cost",allPick,"cost","cost per index task");
   $("#efflens").textContent=state.lens==="api"?"":"API costs are not subscription usage limits.";
   return pick;
 }
 function renderEffLines(){
-  const pick=renderEffCost();
+  const pick=renderEffCost(), allPick=chartModels();
   effLines("#c-efflat","#effkey3",pick,"ttft",{fmt:v=>(v>=10?Math.round(v):+v.toFixed(1))+" s",title:"Seconds to first answer token — log scale",
     aria:"Intelligence against time to first answer token at each effort level"});
-  effContext("#effctx-lat",pick,"ttft","time to first answer token");
+  effContext("#effctx-lat",allPick,"ttft","time to first answer token");
   if(!state.sec||state.sec==="effcost"||state.sec==="efflat"){
     const k=state.sec==="efflat"?"ttft":"cost", cmp=effCmp();
     chartOmissions(effVisibleSeries(pick,k,cmp).map(q=>q.m));
@@ -3395,6 +3395,34 @@ function renderWbVerdict(series,spots,xk,fmt,cmp){
     el.innerHTML=`${prefix?`<span>${esc(prefix)}</span> `:""}${chip(top.m.name,top.col)} <span>leads at ${top.top.aaii} · +${gap} over</span> ${chip(second.m.name,second.col)}${sp.slice(2).length?` <span style="opacity:.45">·</span> ${sp.slice(2).map(r=>chip(r.m.name,r.col)).join(" ")}`:""}`;
   }
 }
+function fmtWaitDelta(d){
+  const abs=Math.abs(d), sgn=d>0?"+":d<0?"-":"";
+  if(abs<0.005) return "0s";
+  if(abs<1) return `${sgn}${+abs.toFixed(2)}s`;
+  if(abs<10) return `${sgn}${+abs.toFixed(1)}s`;
+  return `${sgn}${Math.round(abs)}s`;
+}
+const isCalVis=(ref,ch,cmp)=>!!(ref&&ch&&ch.P.some(p=>p.m.name===ref.m&&p.r.e===ref.e&&(cmp.cap==="any"||p.inCap)));
+function placeCalTags(a,b,ml,mt,iw,ih){
+  const tw=14, th=12, minX=ml+2, maxX=Math.max(minX,ml+iw-tw-2), minY=mt+2, maxY=Math.max(minY,mt+ih-th-2);
+  const clamp=(x,y)=>({x:Math.max(minX,Math.min(maxX,x)),y:Math.max(minY,Math.min(maxY,y)),w:tw,h:th});
+  const offs=[[0,-22],[0,11],[-16,-6],[17,-6],[-15,-20],[16,-20],[-15,10],[16,10],[-24,-22],[25,-22],[-24,11],[25,11]];
+  const cands=p=>offs.map(([dx,dy])=>clamp(p.px-tw/2+dx,p.py+dy));
+  const cA=cands(a), cB=cands(b);
+  let best=null, bestSc=Infinity;
+  cA.forEach((ba,i)=>{
+    cB.forEach((bb,j)=>{
+      if(wbBoxOverlap(ba,bb,3)) return;
+      let sc=i*10+j*10;
+      if(wbPtInBox(a.px,a.py,ba,4)) sc+=200;
+      if(wbPtInBox(b.px,b.py,bb,4)) sc+=200;
+      if(wbPtInBox(b.px,b.py,ba,6)) sc+=120;
+      if(wbPtInBox(a.px,a.py,bb,6)) sc+=120;
+      if(sc<bestSc){ bestSc=sc; best=[ba,bb]; }
+    });
+  });
+  return best||[cA[0],cB[1]];
+}
 function renderWbReceipt(cal,xk,fmt,cmp,hasEligible=true){
   const host=$("#effreceipt"); if(!host) return;
   const active=(state.sec||DEFAULT_CHART)===(xk==="ttft"?"efflat":"effcost");
@@ -3408,7 +3436,7 @@ function renderWbReceipt(cal,xk,fmt,cmp,hasEligible=true){
   const costA=a.r.cost, costB=b.r.cost;
   const costTxt=costA>0&&costB>0?(costB>=costA?`${(costB/costA).toFixed(1)}× more`:`${(costA/costB).toFixed(1)}× less`):"—";
   const wA=a.r.ttft, wB=b.r.ttft;
-  const waitTxt=wA!=null&&wB!=null?`${wB-wA>=0?"+":""}${Math.round(wB-wA)}s`:"—";
+  const waitTxt=wA!=null&&wB!=null?fmtWaitDelta(wB-wA):"—";
   const gA=pointPlanInfo(a.m,a.r.e,cmp.cap), gB=pointPlanInfo(b.m,b.r.e,cmp.cap);
   const planTxt=gA.id===gB.id?gA.full:`${gA.full} → ${gB.full}`;
   host.hidden=false;
@@ -3426,12 +3454,17 @@ function renderWbReceipt(cal,xk,fmt,cmp,hasEligible=true){
 function setCalAnchor(slot,mName,eName){
   const cmp=effCmp(), mObj=byName[mName];
   if(!mObj||(cmp.cap!=="any"&&!pointInCap(mObj,eName,cmp.cap))) return;
-  const cur=Array.isArray(state.cmp.cal)&&state.cmp.cal.length===2?[...state.cmp.cal]:[null,null];
   const activeSel=(state.sec||DEFAULT_CHART)==="efflat"?"#c-efflat":"#c-effcost";
   const ch=effUI.charts[activeSel];
-  if(!cur[0]&&!cur[1]&&ch&&ch.cal){ cur[0]={m:ch.cal[0].m.name,e:ch.cal[0].r.e}; cur[1]={m:ch.cal[1].m.name,e:ch.cal[1].r.e}; }
+  if(!ch||!isCalVis({m:mName,e:eName},ch,cmp)) return;
+  const cur=Array.isArray(state.cmp.cal)&&state.cmp.cal.length===2
+    ?state.cmp.cal.map(ref=>isCalVis(ref,ch,cmp)?{...ref}:null):[null,null];
+  if((!cur[0]||!cur[1])&&ch.cal){
+    if(!cur[0]) cur[0]={m:ch.cal[0].m.name,e:ch.cal[0].r.e};
+    if(!cur[1]) cur[1]={m:ch.cal[1].m.name,e:ch.cal[1].r.e};
+  }
   cur[slot]={m:mName,e:eName};
-  if((!cur[1-slot]||(cur[1-slot].m===mName&&cur[1-slot].e===eName))&&ch){
+  if(!cur[1-slot]||(cur[1-slot].m===mName&&cur[1-slot].e===eName)){
     const other=ch.P.find(p=>(cmp.cap==="any"||p.inCap)&&(p.m.name!==mName||p.r.e!==eName));
     if(other) cur[1-slot]={m:other.m.name,e:other.r.e};
   }
@@ -3511,7 +3544,8 @@ function effLines(hostSel,keySel,pick,xk,o){
     ends.push({x:elPeak.px,y:elPeak.py,r:elPeak.rad,name:q.m.name,score:elPeak.r.aaii,col:q.col,isSpot:q.isSpot,inCap:q.inCap,pp:inPP.length?inPP:pp,peak:elPeak,allVis:q.allVis});
   });
   const drawCal=cal&&(!nar||Array.isArray(cmp.cal));
-  const calObstacles=drawCal?[{x:cal[0].px-10,y:cal[0].py-24,w:20,h:15},{x:cal[1].px-10,y:cal[1].py-24,w:20,h:15}]:[];
+  const calTags=drawCal?placeCalTags(cal[0],cal[1],ml,mt,iw,ih):null;
+  const calObstacles=calTags?calTags.map(t=>({x:t.x-2,y:t.y-2,w:t.w+4,h:t.h+4})):[];
   const spotDots=[], spotSegs=[];
   series.filter(q=>q.isSpot).forEach(q=>{
     const pp=P.filter(p=>p.m===q.m);
@@ -3597,12 +3631,12 @@ function effLines(hostSel,keySel,pick,xk,o){
         +`<text class="effpill-txt" fill="${e.col}" x="${f1(best.x+8)}" y="${f1(best.y+13)}">${esc(t)}${t!==e.name?`<title>${n}</title>`:""}</text></g>`;
     });
   }
-  if(drawCal){
-    const [a,b]=cal;
+  if(drawCal&&calTags){
+    const [a,b]=cal, [tA,tB]=calTags;
     s+=`<g class="effcal"><polyline class="caliper-line" points="${f1(a.px)},${f1(a.py)} ${f1(b.px)},${f1(a.py)} ${f1(b.px)},${f1(b.py)}"/>`
       +`<circle class="caliper-ring" cx="${f1(a.px)}" cy="${f1(a.py)}" r="9.5"/><circle class="caliper-ring" cx="${f1(b.px)}" cy="${f1(b.py)}" r="9.5"/>`
-      +`<rect class="caliper-tag-bg" x="${f1(a.px-7)}" y="${f1(a.py-22)}" width="14" height="12" rx="3"/><text class="caliper-tag-txt" x="${f1(a.px)}" y="${f1(a.py-13)}" text-anchor="middle">A</text>`
-      +`<rect class="caliper-tag-bg" x="${f1(b.px-7)}" y="${f1(b.py-22)}" width="14" height="12" rx="3"/><text class="caliper-tag-txt" x="${f1(b.px)}" y="${f1(b.py-13)}" text-anchor="middle">B</text></g>`;
+      +`<rect class="caliper-tag-bg" x="${f1(tA.x)}" y="${f1(tA.y)}" width="${tA.w}" height="${tA.h}" rx="3"/><text class="caliper-tag-txt" x="${f1(tA.x+tA.w/2)}" y="${f1(tA.y+9)}" text-anchor="middle">A</text>`
+      +`<rect class="caliper-tag-bg" x="${f1(tB.x)}" y="${f1(tB.y)}" width="${tB.w}" height="${tB.h}" rx="3"/><text class="caliper-tag-txt" x="${f1(tB.x+tB.w/2)}" y="${f1(tB.y+9)}" text-anchor="middle">B</text></g>`;
   }
   P.forEach(p=>{ const r=p.r, bits=[`Index ${r.aaii}`,r.cost!=null?money(r.cost)+" per index task":"",r.speed!=null?r.speed+" tokens per second":"",r.ttft!=null?r.ttft+" seconds to first answer token":""].filter(Boolean);
     s+=`<circle class="effhit" data-i="${p.i}" role="button" tabindex="${p.i?-1:0}" aria-pressed="false" aria-label="${esc(p.m.name+", "+effLevel(r.e)+": "+bits.join(", "))}" cx="${f1(p.px)}" cy="${f1(p.py)}" r="${EFF_HIT}"/>`; });
@@ -3655,7 +3689,8 @@ function effWire(c){
     if(i>=0&&e.shiftKey){
       const p=c.P[i], cmp=effCmp();
       if(cmp.cap!=="any"&&!p.inCap) return;
-      const cur=Array.isArray(state.cmp.cal)?state.cmp.cal:(c.cal?[{m:c.cal[0].m.name,e:c.cal[0].r.e},{m:c.cal[1].m.name,e:c.cal[1].r.e}]:[]);
+      const cur=Array.isArray(state.cmp.cal)&&state.cmp.cal.length===2&&state.cmp.cal.every(ref=>isCalVis(ref,c,cmp))
+        ?state.cmp.cal:(c.cal?[{m:c.cal[0].m.name,e:c.cal[0].r.e},{m:c.cal[1].m.name,e:c.cal[1].r.e}]:[]);
       const next={m:p.m.name,e:p.r.e};
       const prev=cur.length>=2?cur[1]:cur[0];
       if(prev&&prev.m===next.m&&prev.e===next.e) return;
@@ -4758,7 +4793,7 @@ function syncURL(){
     if(c.cap&&c.cap!=="any") q.push("cap="+c.cap);
     if(c.spot?.length) q.push("spot="+c.spot.map(slug).join(","));
     if(c.cal===false) q.push("cal=0");
-    else if(Array.isArray(c.cal)&&c.cal.length===2&&c.cal[0]&&c.cal[1]) q.push("cal="+`${slug(c.cal[0].m)}@${c.cal[0].e},${slug(c.cal[1].m)}@${c.cal[1].e}`);
+    else if(Array.isArray(c.cal)&&c.cal.length===2&&c.cal.every(a=>a&&!c.hideEff.has(a.e)&&(c.dial==="all"||a.e===c.dial))) q.push("cal="+`${slug(c.cal[0].m)}@${c.cal[0].e},${slug(c.cal[1].m)}@${c.cal[1].e}`);
     if(c.linear) q.push("scale=linear"); if(c.pareto) q.push("pareto=1"); if(!c.labels) q.push("labels=0");
     if(taskView.bars) q.push("view=bars"); if(!taskView.group) q.push("group=0"); if(taskView.asc) q.push("order=asc");
   }

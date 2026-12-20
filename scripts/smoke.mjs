@@ -928,26 +928,31 @@ try {
     if (wb.spots !== 3 || wb.ghosts < 5 || wb.pills !== 3) bad(`unexpected Spotlight/Ghost split: ${JSON.stringify(wb)}`);
     if (wb.cal !== 1 || !wb.verdict || !wb.receipt.includes("Index Δ")) bad(`missing verdict headline or A<->B caliper receipt: ${JSON.stringify(wb)}`);
 
-    // S1: SVG never overlaps #effreceipt at 1280x800 or 1024x720, and Swap/Clear remain clickable.
-    for (const [vw, vh] of [[1280, 800], [1024, 720]]) {
+    // S1: SVG (and narrow-desktop .effnums legend) never overlaps #effreceipt at 1280x800, 1024x720, or 820x720, and Swap/Clear remain clickable.
+    for (const [vw, vh] of [[1280, 800], [1024, 720], [820, 720]]) {
       const vpPage = await browser.newPage({ viewport: { width: vw, height: vh } });
       vpPage.on("pageerror", e => bad(`viewport ${vw}x${vh} pageerror: ${e.message}`));
       await vpPage.goto(url, { waitUntil: "load" });
       await vpPage.evaluate(() => document.fonts.ready);
       const geom = await vpPage.evaluate(() => {
+        const wrap = document.querySelector("#c-effcost .effwrap").getBoundingClientRect();
         const svg = document.querySelector("#c-effcost svg").getBoundingClientRect();
         const rec = document.querySelector("#effreceipt").getBoundingClientRect();
-        const swap = document.querySelector('#effreceipt [data-cal="swap"]').getBoundingClientRect();
-        const hit = document.elementFromPoint(swap.left + swap.width / 2, swap.top + swap.height / 2);
-        return { svgBottom: svg.bottom, recTop: rec.top, hitSwap: !!hit?.closest('[data-cal="swap"]') };
+        return { wrapBottom: wrap.bottom, svgBottom: svg.bottom, recTop: rec.top };
       });
-      if (geom.svgBottom > geom.recTop + 0.5 || !geom.hitSwap) bad(`${vw}x${vh}: SVG overlapped #effreceipt or intercepted Swap (${JSON.stringify(geom)})`);
+      if (geom.svgBottom > geom.recTop + 0.5 || geom.wrapBottom > geom.recTop + 0.5) bad(`${vw}x${vh}: plot/legend overlapped #effreceipt (${JSON.stringify(geom)})`);
+      await vpPage.locator('#effreceipt [data-cal="swap"]').scrollIntoViewIfNeeded();
+      const hitSwap = await vpPage.evaluate(() => {
+        const swap = document.querySelector('#effreceipt [data-cal="swap"]').getBoundingClientRect();
+        return !!document.elementFromPoint(swap.left + swap.width / 2, swap.top + swap.height / 2)?.closest('[data-cal="swap"]');
+      });
+      if (!hitSwap) bad(`${vw}x${vh}: Swap button intercepted after scrolling into view`);
       await vpPage.click('#effreceipt [data-cal="swap"]');
       if (!new URL(vpPage.url()).searchParams.get("cal")) bad(`${vw}x${vh}: Swap click did not update cal URL param`);
       await vpPage.click('#effreceipt [data-cal="clear"]');
       if (await vpPage.locator("#c-effcost .effcal").count() !== 0 || new URL(vpPage.url()).searchParams.get("cal") !== "0") bad(`${vw}x${vh}: Clear click did not dismiss caliper and record cal=0`);
 
-      // S2: At 1024x720, High + spotlighting both Gemini 4 Carbon and Gemini 4 Neon (4 pills) must produce zero overlapping pills or caliper collisions.
+      // S2 & S12 & S13: At 1024x720, check 4-pill collision avoidance AND Time vs intelligence -> Low A/B tag separation + fractional Wait Δ.
       if (vw === 1024) {
         await vpPage.click('[data-cmp="reset-view"]');
         await vpPage.click('#effdial [data-dial="high"]');
@@ -985,6 +990,23 @@ try {
         if (pillCheck.count !== 4 || !pillCheck.names.includes("Gemini 4 Carbon") || !pillCheck.names.includes("Gemini 4 Neon") || pillCheck.overlaps.length || pillCheck.clipped.length) {
           bad(`1024x720 High + Carbon/Neon pills overlapped or clipped: ${JSON.stringify(pillCheck)}`);
         }
+
+        // S12 & S13: Time vs intelligence -> Low has non-overlapping A/B tags, no pill-tag collision, and fractional Wait Δ (+0.32s).
+        await vpPage.click('[data-cmp="reset-view"]');
+        await selectChart(vpPage, "efflat");
+        await vpPage.click('#effdial [data-dial="low"]');
+        const latLow = await vpPage.evaluate(() => {
+          const tags = [...document.querySelectorAll("#c-efflat .caliper-tag-bg")].map(el => el.getBoundingClientRect());
+          const pills = [...document.querySelectorAll("#c-efflat .effpill-bg")].map(el => el.getBoundingClientRect());
+          const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) > 0 && Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) > 0;
+          const tagOverlap = tags.length === 2 && ov(tags[0], tags[1]);
+          const pillTagOverlap = pills.some(p => tags.some(t => ov(p, t)));
+          const receipt = (document.querySelector("#effreceipt")?.textContent || "").trim();
+          return { tags: tags.length, tagOverlap, pillTagOverlap, receipt };
+        });
+        if (latLow.tags !== 2 || latLow.tagOverlap || latLow.pillTagOverlap || !latLow.receipt.includes("+0.32s")) {
+          bad(`1024x720 Time vs intelligence Low caliper tags or fractional Wait Δ failed: ${JSON.stringify(latLow)}`);
+        }
       }
       await vpPage.close();
     }
@@ -1019,9 +1041,21 @@ try {
       return { drawn, total: chartModels().length, chartSpots, deckSpots, missing, ctx };
     }, C);
     if (JSON.stringify(maxCheck.chartSpots) !== JSON.stringify(maxCheck.deckSpots)) bad(`Max effort chart/deck spotlight mismatch: ${JSON.stringify(maxCheck)}`);
-    if (maxCheck.missing !== `${maxCheck.total - maxCheck.drawn} unplotted` || !maxCheck.ctx.includes(`${maxCheck.drawn} of `)) {
+    if (maxCheck.missing !== `${maxCheck.total - maxCheck.drawn} unplotted` || !maxCheck.ctx.includes(`${maxCheck.drawn} of ${maxCheck.total} picked models drawn`)) {
       bad(`Max effort omission or context count mismatch: ${JSON.stringify(maxCheck)}`);
     }
+    // S7 full-roster check: Show all + Max uses full selection denominator (114) matching drawn + unplotted.
+    await page.click("#show-all-models");
+    const allMaxCheck = await page.evaluate(c => ({
+      drawn: document.querySelectorAll(c + " .effg").length,
+      total: chartModels().length,
+      missing: (document.querySelector("#chartmissing")?.textContent || "").trim(),
+      ctx: (document.querySelector("#effctx-cost")?.textContent || "").trim()
+    }), C);
+    if (allMaxCheck.total !== nModels || allMaxCheck.missing !== `${allMaxCheck.total - allMaxCheck.drawn} unplotted` || !allMaxCheck.ctx.includes(`${allMaxCheck.drawn} of ${allMaxCheck.total} picked models drawn`)) {
+      bad(`Show all + Max context denominator mismatch: ${JSON.stringify(allMaxCheck)}`);
+    }
+    await page.click(".cmpreset");
     await page.click('#effdial [data-dial="all"]');
 
     await page.click('#effbudget [data-cap="20"]');
@@ -1032,6 +1066,22 @@ try {
       verdict: (document.querySelector("#effverdict")?.textContent || "").trim()
     }), C);
     if (!cap20.url.includes("cap=20") || !cap20.out || cap20.front !== 1 || !cap20.verdict.includes("Under $20/mo")) bad(`Budget Curtain <=$20 failed: ${JSON.stringify(cap20)}`);
+
+    // S11: Under <=$20 curtain, Grok 4.7 Extra High's receipt plan gate shows $10 GitHub Copilot Pro (within cap), NOT $30 X Premium.
+    const grokCap20 = await page.evaluate(() => {
+      effChange([...chartModels().map(m => m.name), "Grok 4.7"], true);
+      state.cmp.cap = "20";
+      state.cmp.cal = [{ m: "Grok 4.7", e: "xhigh" }, { m: "GPT-6.3 Astra", e: "max" }];
+      renderEffLines();
+      const txt = (document.querySelector("#effreceipt")?.textContent || "").trim();
+      cmpResetModels();
+      state.cmp.cap = "20";
+      renderEffLines();
+      return txt;
+    });
+    if (!grokCap20.includes("$10 GitHub Copilot Pro") || grokCap20.includes("$30")) {
+      bad(`<=$20 curtain receipt showed over-cap plan for Grok 4.7 Extra High: ${JSON.stringify(grokCap20)}`);
+    }
 
     // S3: <=$5 curtain respects per-effort plan eligibility (Gemini 4 Hydrogen reaches High 51 on Google AI Plus, NOT Extra high 54.1).
     await page.click('#effbudget [data-cap="5"]');
@@ -1081,6 +1131,19 @@ try {
     if (!calPage.url().includes("cal=0")) bad(`Clear did not write cal=0: ${calPage.url()}`);
     await calPage.reload({ waitUntil: "load" });
     if (await calPage.locator("#c-effcost .effcal").count() !== 0) bad("cleared caliper (cal=0) did not survive reload");
+    // S10 revalidation: Swap -> hide Max -> Measure from A on Fable Low must not retain hidden Max anchor in URL or display fallback pair.
+    await calPage.goto(url, { waitUntil: "load" });
+    await calPage.click('#effreceipt [data-cal="swap"]');
+    if (!(await calPage.locator('#cmpeff [data-e="max"]').isVisible())) await calPage.click("#cmpeff-menu summary");
+    await calPage.click('#cmpeff [data-e="max"]');
+    await calPage.evaluate(() => setCalAnchor(0, "Claude Fable 5.2", "low"));
+    const reval = await calPage.evaluate(() => ({
+      calParam: new URL(location.href).searchParams.get("cal") || "",
+      pair: (document.querySelector("#effreceipt .wb-pair")?.textContent || "").trim()
+    }));
+    if (reval.calParam.includes("@max") || !reval.calParam.startsWith("claude-fable-5.2@low,") || !reval.pair.includes("Claude Fable 5.2 Low")) {
+      bad(`Measure from A after hiding Max retained hidden anchor: ${JSON.stringify(reval)}`);
+    }
     await calPage.close();
 
     await page.click('[data-cmp="reset-view"]');
