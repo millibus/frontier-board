@@ -4,7 +4,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { dirname, join, extname, normalize } from "node:path";
+import { dirname, join, extname, normalize, sep } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -29,7 +29,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const fileCache = new Map();
 const server = createServer((req, res) => {
   const path = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "");
-  const file = join(root, path.endsWith("/") ? path + "index.html" : path);
+  const file = join(root, path.endsWith(sep) ? path + "index.html" : path);
   if (!file.startsWith(root) || (!fileCache.has(file) && !existsSync(file))) { res.writeHead(404); return res.end(); }
   let buf = fileCache.get(file);
   if (!buf) { buf = readFileSync(file); fileCache.set(file, buf); }
