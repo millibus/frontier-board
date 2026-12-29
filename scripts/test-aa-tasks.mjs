@@ -40,7 +40,7 @@ const problems = [], stats = [];
 const fontsRe = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 const openPage = async (viewport = { width: 1440, height: 1000 }) => {
   const p = await browser.newPage({ viewport });
-  await p.route(fontsRe, r => r.abort());
+  if (!process.env.TEST_WEB_FONTS) await p.route(fontsRe, r => r.abort());
   p.on("pageerror", e => problems.push(e.message));
   return p;
 };

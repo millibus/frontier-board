@@ -2757,7 +2757,7 @@ function wire(root,o){
   $$("[data-tip]",root).forEach(el=>{ if(!el.hasAttribute("tabindex")) el.setAttribute("tabindex","0"); });
 }
 document.addEventListener("mouseenter",e=>{ const el=e.target; if(el instanceof Element&&hasTip(el)){ const h=tipContent(el); if(h){ tipEl=el; showTip(h,e); } } },true);
-document.addEventListener("mousemove",e=>{ if(tipEl&&tip.classList.contains("on")) moveTip(e); },{passive:true});
+document.addEventListener("mousemove",e=>{ if(tipEl&&tipEl.contains(e.target)&&tip.classList.contains("on")) moveTip(e); },{passive:true});
 document.addEventListener("mouseleave",e=>{ if(e.target===tipEl) hideTip(); },true);
 document.addEventListener("focusin",e=>{ const el=e.target; if(el instanceof Element&&hasTip(el)){ const h=tipContent(el); if(h){ tipEl=el; showTip(h,tipPt(el)); } } });
 document.addEventListener("focusout",e=>{ if(e.target===tipEl) hideTip(); });
@@ -4235,7 +4235,7 @@ function renderCoverage(host,rows){
 
 const HM_KEY=["aaii","tb40","webdev","deepswe","tbsci","tau2air","hle","gpqa","arc2","lmarena","speed","ttft","ctx"];
 const HM_GROUPS=[["key","Key"],["coding","Coding"],["agentic","Agents"],["reasoning","Reasoning"],["headline","Index & speed"],["all","All"]];
-const hmState={view:"heat",group:"key",sort:"aaii",dir:-1,single:null};
+const hmState={archiveOpen:false,view:"heat",group:"key",sort:"aaii",dir:-1,single:null};
 function benchGroupKeys(g){
   if(g==="key") return HM_KEY.filter(k=>BENCH[k]&&!isArch(k));
   if(g==="all") return HM_GROUPS.slice(1,-1).flatMap(([group])=>benchGroupKeys(group));
@@ -4304,7 +4304,8 @@ function buildHeatmap(rows){
     <div class="hm-wrap"><table class="hm-tab" id="hm-table"><caption class="vh">Benchmark scores, shaded relative to each column</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function renderBench(rows){
-  const host=$("#benchhost"), archiveOpen=$(".archive",host)?.open, charts=new Map();
+  const host=$("#benchhost"), charts=new Map();
+  const archiveOpen=hmState.archiveOpen=$(".archive",host)?.open??hmState.archiveOpen;
   const previous=$(".covwrap",host), top=previous?.scrollTop??0, left=previous?.scrollLeft??0;
   const prevHm=$(".hm-wrap",host), hTop=prevHm?.scrollTop??0, hLeft=prevHm?.scrollLeft??0;
   const groups=[["coding","Coding & software engineering"],["agentic","Agents & computer use"],

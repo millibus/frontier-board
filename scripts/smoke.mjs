@@ -45,12 +45,12 @@ const problems = [];
 const fontsRe = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 const openContext = async (opts = {}) => {
   const ctx = await browser.newContext(opts);
-  await ctx.route(fontsRe, r => r.abort());
+  if (!process.env.TEST_WEB_FONTS) await ctx.route(fontsRe, r => r.abort());
   return ctx;
 };
 const openPage = async (opts = {}) => {
   const p = await browser.newPage(opts);
-  await p.route(fontsRe, r => r.abort());
+  if (!process.env.TEST_WEB_FONTS) await p.route(fontsRe, r => r.abort());
   return p;
 };
 const sharedCtx = await openContext();
@@ -71,6 +71,7 @@ const pumpBg = () => {
 };
 const enqueue = fn => {
   const p = new Promise((resolve, reject) => { bgQueue.push({ fn, resolve, reject }); pumpBg(); });
+  void p.catch(() => {}); // Promise.all below still propagates failures.
   bgDone.push(p);
   return p;
 };
