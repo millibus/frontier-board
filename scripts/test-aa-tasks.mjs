@@ -3,12 +3,16 @@ import assert from "node:assert/strict";
 import { readFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import vm from "node:vm";
 import { chromium } from "playwright-core";
 import { checkAATasks, AA_SOURCE_PATH } from "./check-aa-tasks.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), html = readFileSync(join(root, "index.html"), "utf8");
 const source = JSON.parse(readFileSync(AA_SOURCE_PATH, "utf8"));
-assert.deepEqual(checkAATasks(html), []);
+const bStart = html.indexOf("const BENCH"), aaStart = html.indexOf("const AA_TASK_SNAPSHOT", bStart);
+const eStart = html.indexOf("const EFFORT =", aaStart), pStart = html.indexOf("const PRICES =", eStart);
+const boardData = vm.runInNewContext(`(function(){${html.slice(bStart, aaStart)}\n${html.slice(eStart, pStart)}\nreturn {BENCH,MODELS,EFFORT};})()`);
+assert.deepEqual(checkAATasks(html, boardData), []);
 const changed = f => {
   const d = structuredClone(source);
   f(d);
@@ -26,31 +30,40 @@ for (const [f, pattern] of [
   [s => s.rows[0].intelligenceIndexCostPerTask.evaluations[0].slug = "terminalbench-4-0", /suite/],
   [s => s.rows[0].effort.slug = "invented", /effort/],
   [s => s.rows[0].name = "GPT-6 Luna (Non-reasoning)", /owner-excluded/]
-]) assert(checkAATasks(changed(f)).some(e => pattern.test(e)), String(pattern));
+]) assert(checkAATasks(changed(f), boardData).some(e => pattern.test(e)), String(pattern));
 const drifted = html.replace(/aaii:\[64,"ind","AA Index v5\.0\.2, max effort/, 'aaii:[63,"ind","AA Index v5.0.2, max effort');
 assert(checkAATasks(drifted).some(e => /GPT-6\.3 Astra.*≠ snapshot 64/.test(e)), "board drift not rejected");
 console.log("AA validator: 12 corruption and drift regressions rejected");
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const problems = [], stats = [];
+const fontsRe = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+const openPage = async (viewport = { width: 1440, height: 1000 }) => {
+  const p = await browser.newPage({ viewport });
+  if (!process.env.TEST_WEB_FONTS) await p.route(fontsRe, r => r.abort());
+  p.on("pageerror", e => problems.push(e.message));
+  return p;
+};
+const selectChartOn = async (p, id) => {
+  const link = p.locator(`[data-chart="${id}"]`);
+  if (!(await link.isVisible())) await p.click("#chartmore summary");
+  await link.click();
+};
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  page.on("pageerror", e => problems.push(e.message));
-  const selectChart = async id => {
-    const link = page.locator(`[data-chart="${id}"]`);
-    if (!(await link.isVisible())) await page.click("#chartmore summary");
-    await link.click();
-  };
   const base = pathToFileURL(join(root, "index.html")).href;
-  await page.goto(base + "?tab=charts&lens=api&chart=tasktokens&models=all");
-  assert.equal(await page.locator("#aatask-table tbody tr").count(), source.rows.length);
-
   const metrics = {
     tasktokens: r => r.intelligenceIndexOutputTokensPerTask?.output,
     tasktime: r => r.intelligenceIndexTimePerTask == null ? null : r.intelligenceIndexTimePerTask / 60,
     taskcost: r => r.intelligenceIndexCostPerTask?.cost.total,
     tasktotal: r => r.intelligenceIndexCost?.total
   };
+
+  const mainTask = (async () => {
+  const page = await openPage({ width: 1440, height: 1000 });
+  try {
+  const selectChart = id => selectChartOn(page, id);
+  await page.goto(base + "?tab=charts&lens=api&chart=tasktokens&models=all");
+  assert.equal(await page.locator("#aatask-table tbody tr").count(), source.rows.length);
   for (const [id, valueOf] of Object.entries(metrics)) {
     assert.equal(await page.locator(`[data-chart="${id}"]`).count(), 1, id);
     await selectChart(id);
@@ -158,7 +171,22 @@ try {
     });
     for (const id of Object.keys(metrics)) assert.deepEqual(await rendered(id), expectedPairs(id), `${id} plotted points differ from source (board mutated: ${mutate})`);
   }
+  } finally { await page.close(); }
+  })();
 
+  const deepLinkTask = (async () => {
+  const page = await openPage({ width: 1440, height: 1000 });
+  try {
+  const selectChart = id => selectChartOn(page, id);
+  const rendered = id => page.evaluate(id => {
+    const original = scatterSvg, old = state.sec; let points = null;
+    try {
+      state.sec = id;
+      scatterSvg = (pts, opts) => { if (opts.host.id === "c-" + id) points = pts.map(p => [p.sourceId, p.x, p.y]); return original(pts, opts); };
+      renderAATasks();
+      return points;
+    } finally { scatterSvg = original; state.sec = old; }
+  }, id);
   await page.goto(base + "?tab=charts&chart=taskcost&models=all");
   await selectChart("effcost");
   await page.click('[data-cmp="reset-view"]');
@@ -190,7 +218,13 @@ try {
       await page.locator("#ch-tasktime").screenshot({ path: join(process.env.AA_SCREENSHOTS, `aa-time-${theme}.png`), style: ".top,.rail{visibility:hidden!important}" });
     }
   }
-  await page.setViewportSize({ width: 390, height: 844 });
+  } finally { await page.close(); }
+  })();
+
+  const phoneTask = (async () => {
+  const page = await openPage({ width: 390, height: 844 });
+  try {
+  const selectChart = id => selectChartOn(page, id);
   await page.goto(base + "?tab=charts&chart=tasktokens&models=all");
   assert(await page.locator("#ch-tasktokens").isVisible());
   for (const id of ["tasktokens", "tasktime"]) {
@@ -207,6 +241,10 @@ try {
     return [bitmap.width, bitmap.height];
   });
   assert(exportSize[0] >= 600 && exportSize[1] > 5000 && exportSize[1] <= 16000, "full phone bars PNG");
+  } finally { await page.close(); }
+  })();
+
+  await Promise.all([mainTask, deepLinkTask, phoneTask]);
   assert.deepEqual(problems, []);
   console.log(stats.join(" · "));
   console.log("AA browser: unified v5.0.2 board, Astra/plan reachability, effort filters, source parity, missing measures, legacy v5.0.1 isolation, deep links, themes and phone layout passed");

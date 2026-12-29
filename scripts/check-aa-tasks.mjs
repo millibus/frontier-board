@@ -13,7 +13,7 @@ const r1 = v => Math.round(v * 10) / 10;
 const rCost = v => (v === 0 ? 0 : v < 0.01 ? Math.round(v * 1000) / 1000 : Math.round(v * 100) / 100);
 const effSlug = r => r.effort?.slug || (/Non-reasoning/i.test(r.suffix || r.name) ? "none" : null);
 
-export function checkAATasks(html) {
+export function checkAATasks(html, parsed = null) {
   const errors = [], fail = s => errors.push("AA_TASK_SNAPSHOT: " + s);
   const match = html.match(/const AA_TASK_SNAPSHOT = (\{[^\n]+\});/);
   if (!match) return ["AA_TASK_SNAPSHOT: missing embedded source snapshot"];
@@ -70,12 +70,19 @@ export function checkAATasks(html) {
   }
 
   const a = html.indexOf("const ASOF"), b = html.indexOf("/* ============================== rendering", a);
-  if (a >= 0 && b > a) {
-    let D;
-    try {
-      D = vm.runInNewContext(`(function(){${html.slice(a, b)}\nreturn {BENCH,MODELS,EFFORT};})()`);
-    } catch {
-      return errors.concat("AA_TASK_SNAPSHOT: failed to parse board data blocks");
+  if (parsed || (a >= 0 && b > a)) {
+    let D = parsed;
+    if (!D) {
+      const bStart = html.indexOf("const BENCH", a), aaStart = html.indexOf("const AA_TASK_SNAPSHOT", bStart);
+      const eStart = html.indexOf("const EFFORT =", aaStart), pStart = html.indexOf("const PRICES =", eStart);
+      const code = bStart >= 0 && aaStart > bStart && eStart > aaStart && pStart > eStart
+        ? html.slice(bStart, aaStart) + "\n" + html.slice(eStart, pStart)
+        : html.slice(a, b);
+      try {
+        D = vm.runInNewContext(`(function(){${code}\nreturn {BENCH,MODELS,EFFORT};})()`);
+      } catch {
+        return errors.concat("AA_TASK_SNAPSHOT: failed to parse board data blocks");
+      }
     }
     const { BENCH, MODELS, EFFORT } = D;
     if (!/v5\.0\.2/.test(BENCH.aaii?.l || "")) fail("BENCH.aaii must label the unified v5.0.2 cohort");

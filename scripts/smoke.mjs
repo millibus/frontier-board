@@ -4,7 +4,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { dirname, join, extname, normalize } from "node:path";
+import { dirname, join, extname, normalize, sep } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -26,12 +26,15 @@ const nModels = (html.slice(html.indexOf("const MODELS"), html.indexOf("const EF
 const nPlans = (html.slice(html.indexOf("const PLANS"), html.indexOf("const CHANGELOG")).match(/\{id:"/g) || []).length;
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+const fileCache = new Map();
 const server = createServer((req, res) => {
   const path = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "");
-  const file = join(root, path.endsWith("/") ? path + "index.html" : path);
-  if (!file.startsWith(root) || !existsSync(file)) { res.writeHead(404); return res.end(); }
+  const file = join(root, path.endsWith(sep) ? path + "index.html" : path);
+  if (!file.startsWith(root) || (!fileCache.has(file) && !existsSync(file))) { res.writeHead(404); return res.end(); }
+  let buf = fileCache.get(file);
+  if (!buf) { buf = readFileSync(file); fileCache.set(file, buf); }
   res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream" });
-  res.end(readFileSync(file));
+  res.end(buf);
 });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
 const url = `http://127.0.0.1:${server.address().port}/`;
@@ -39,9 +42,179 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 const exe = process.env.CHROMIUM_PATH || (existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined);
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 const problems = [];
+const fontsRe = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+const openContext = async (opts = {}) => {
+  const ctx = await browser.newContext(opts);
+  if (!process.env.TEST_WEB_FONTS) await ctx.route(fontsRe, r => r.abort());
+  return ctx;
+};
+const openPage = async (opts = {}) => {
+  const p = await browser.newPage(opts);
+  if (!process.env.TEST_WEB_FONTS) await p.route(fontsRe, r => r.abort());
+  return p;
+};
+const sharedCtx = await openContext();
+const openSharedPage = async (viewport) => {
+  const p = await sharedCtx.newPage();
+  if (viewport) await p.setViewportSize(viewport);
+  return p;
+};
+const MAX_BG = 5;
+let bgActive = 0;
+const bgQueue = [], bgDone = [];
+const pumpBg = () => {
+  while (bgActive < MAX_BG && bgQueue.length) {
+    const item = bgQueue.shift();
+    bgActive++;
+    Promise.resolve().then(item.fn).then(item.resolve, item.reject).finally(() => { bgActive--; pumpBg(); });
+  }
+};
+const enqueue = fn => {
+  const p = new Promise((resolve, reject) => { bgQueue.push({ fn, resolve, reject }); pumpBg(); });
+  void p.catch(() => {}); // Promise.all below still propagates failures.
+  bgDone.push(p);
+  return p;
+};
+const EXPECTED_CHARTS = ["index", "effort", "effcost", "efflat", "efflevel", "price", "speedq", "speed", "ttft", "blend", "ctx", "ppp", "tasktokens", "tasktime", "taskcost", "tasktotal"];
+const API_CHARTS = ["price", "blend", "ppp", "taskcost", "tasktotal"];
+const selectChart = async (p, id) => {
+  const link = p.locator(`[data-chart="${id}"]`);
+  if (await link.evaluate(a => !!a.closest("#chartmore")) && !await link.isVisible()) await p.click("#chartmore summary");
+  await link.click();
+  return true;
+};
+const svgScale = svg => svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+const benchmarkBar = p => p.locator('#benchhost [data-bench-bars="aaii"] svg');
+const ignorable = u => fontsRe.test(u) || /\/favicon\.ico(\?|$)/.test(u);
+let exportedCount = 0;
+const output = process.env.SCREENSHOT_DIR;
+if (output) mkdirSync(output, { recursive: true });
+const fresh = async (u, viewport = { width: 1440, height: 900 }, shared = false) => {
+  const p = shared ? await openSharedPage(viewport) : await openPage({ viewport });
+  p.on("pageerror", e => problems.push(`comparison pageerror: ${e.message}`));
+  await p.goto(u, { waitUntil: "load" });
+  await p.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
+  return p;
+};
+const runThemeExports = async (theme, withExtra) => {
+  const p = await openPage({ viewport: { width: 1440, height: 1000 } });
+  try {
+    p.on("pageerror", e => problems.push(`chart workspace pageerror: ${e.message}`));
+    await p.goto(url + "?tab=charts&lens=api", { waitUntil: "load" });
+    await p.evaluate(() => document.fonts.ready);
+    const bad = m => problems.push("chart workspace: " + m);
+    const shot = async name => { if (output) { await p.mouse.move(1, 1); await p.screenshot({ path: join(output, name + ".png") }); } };
+    const sel = p.locator("nav[aria-label='Charts']");
+    if (!(await sel.isVisible())) {
+      bad("chart navigation is missing");
+      return;
+    }
+    const ids = await p.locator("[data-chart]").evaluateAll(nodes => nodes.map(a => a.dataset.chart));
+    if (withExtra) {
+      if (ids.length !== EXPECTED_CHARTS.length || EXPECTED_CHARTS.some(id => !ids.includes(id))) bad(`chart navigation mismatch: ${ids.join(", ")}`);
+      const first = sel.locator("a").first();
+      await first.focus();
+      if (!await first.evaluate(a => document.activeElement === a)) bad("chart links cannot receive keyboard focus");
+      await first.press("Enter");
+      if (!await p.isVisible("#ch-effcost")) bad("Enter did not activate the first chart link");
+      await p.click("#pricing-tool");
+      if (!await p.locator("[data-chart]").evaluateAll((links,api)=>links.every(a=>a.hidden===api.includes(a.dataset.chart)),API_CHARTS)) bad("monthly-plan lens did not hide API chart links");
+      await p.click("#pricing-tool");
+      if (await p.locator('#ch-ctx .legend i').count() !== 2 || !(await p.locator('#ch-ctx .legend').textContent()).includes('Grouped: open weights')) bad('missing ownership key for grouped context bars');
+      await selectChart(p, "efflevel");
+      if (!(await p.evaluate(() => { state.effLv = "max"; renderCharts(MODELS.filter(m => m.name === "Gemini 4 Neon")); const ok = state.effLv !== "max" && !!document.querySelector("#c-efflevel svg"); renderCharts(filtered()); return ok; }))) bad("same-effort sidebar failed to follow available-level fallback");
+      exportedCount = ids.length;
+    }
+    await p.click(`.themesw [data-t="${theme}"]`);
+    for (const id of ids) {
+      await selectChart(p, id);
+      if ((await p.locator('#chartstage > .card:visible').count()) !== 1 || !(await p.locator("#ch-" + id).isVisible())) bad(`${id}: not the sole active panel`);
+      const grid = await p.locator(`#ch-${id} .gridline`).evaluateAll(ls => ls.every(l => l.getAttribute("y1") === l.getAttribute("y2") && getComputedStyle(l).strokeDasharray !== "none"));
+      if (!grid) bad(`${id}: a gridline is vertical or solid`);
+      const axes = await p.locator(`#ch-${id} .axtitle`).evaluateAll(ts => ts.every(t => getComputedStyle(t).textTransform !== "uppercase"));
+      if (!axes) bad(`${id}: an axis uses uppercase styling`);
+      const generated = await p.evaluate(async () => {
+        const calls = [], proto = CanvasRenderingContext2D.prototype, original = proto.fillText, draw = proto.drawImage; let plotPixels = 0;
+        const scratchA = window.__chkA || (window.__chkA = document.createElement("canvas"));
+        const scratchB = window.__chkB || (window.__chkB = document.createElement("canvas"));
+        const ctxA = scratchA.getContext("2d", { willReadFrequently: true });
+        const ctxB = scratchB.getContext("2d", { willReadFrequently: true });
+        proto.fillText = function(t, ...args) { calls.push(t); return original.call(this, t, ...args); };
+        proto.drawImage = function(image, ...args) {
+          if (image instanceof HTMLImageElement) {
+            scratchA.width = image.naturalWidth; scratchA.height = image.naturalHeight;
+            draw.call(ctxA, image, 0, 0);
+            const d = new Uint32Array(ctxA.getImageData(0, 0, scratchA.width, scratchA.height).data.buffer);
+            for (let i = 0; i < d.length; i++) if (d[i] >>> 24) { if (++plotPixels >= 200) break; }
+          }
+          return draw.call(this, image, ...args);
+        };
+        try {
+          const out = await chartPNG(), im = await createImageBitmap(out.blob);
+          scratchB.width = im.width; scratchB.height = im.height;
+          ctxB.drawImage(im, 0, 0);
+          const data = ctxB.getImageData(0, 0, scratchB.width, scratchB.height).data, bg = [data[0], data[1], data[2], data[3]];
+          let different = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 40) {
+              if (++different >= 1000) break;
+            }
+          }
+          im.close();
+          return { id: out.id, type: out.blob.type, size: out.blob.size, width: scratchB.width, height: scratchB.height, bg, different, plotPixels, text: calls.join(" ") };
+        } finally { proto.fillText = original; proto.drawImage = draw; }
+      });
+      const bg = theme === "dark" ? [22, 26, 31, 255] : [255, 255, 255, 255];
+      if (generated.id !== id || generated.type !== "image/png" || generated.size < 3000 || generated.width < 640 || generated.height < 300 || generated.different < 1000 || generated.plotPixels < 200 || generated.bg.join() !== bg.join()) bad(`${theme}/${id}: invalid or blank PNG ${JSON.stringify(generated)}`);
+      if (!generated.text.includes("Frontier Board") || !generated.text.includes(ASOF)) bad(`${id}: PNG omitted its snapshot footer`);
+    }
+    await selectChart(p, "effcost");
+    const [download] = await Promise.all([p.waitForEvent("download"), p.click("#download-chart")]);
+    const chunks = []; for await (const b of await download.createReadStream()) chunks.push(b); const png = Buffer.concat(chunks);
+    if (png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" || download.suggestedFilename() !== `frontier-board-effcost-${theme}.png`) bad("Download PNG did not download the active chart with its theme");
+    if (output) writeFileSync(join(output, `export-desktop-${theme}.png`), png);
+    await p.waitForFunction(() => !document.querySelector("#download-chart").disabled);
+    await shot(`desktop-effort-${theme}`);
+    await selectChart(p, "index"); await shot(`desktop-index-${theme}`);
+    if (withExtra) {
+      const colours = await p.evaluate(() => {
+        const all = effCands().map(m => m.name); effChange(all); const before = all.map(effColor);
+        effChange([...all].reverse()); const reordered = all.map(effColor); cmpResetModels();
+        const groups = [...new Set(MODELS.map(m => m.prov))].map(prov => MODELS.filter(m => m.prov === prov).map(modelColor));
+        return { stable: before.join() === reordered.join(), distinct: groups.every(g => new Set(g).size === g.length), coloured: before.every(c => c !== "var(--ink-3)" && CSS.supports("color", c)) };
+      });
+      if (!colours.stable || !colours.distinct || !colours.coloured) bad(`model colours are unstable, duplicate or grey: ${JSON.stringify(colours)}`);
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
+    await selectChart(p, "effcost");
+    await p.waitForFunction(() => window.innerWidth === 390 && !!document.querySelector("#c-effcost .effwrap.nar"));
+    await p.evaluate(() => { state.cmp.pareto = true; renderEffLines(); });
+    const legend = await p.evaluate(async () => {
+      const expected = [...document.querySelectorAll("#c-effcost .effnums li")].map(e => e.textContent.trim()), written = [];
+      const proto = CanvasRenderingContext2D.prototype, orig = proto.fillText; proto.fillText = function(t, ...a) { written.push(t); return orig.call(this, t, ...a); };
+      try { const out = await chartPNG(); return { expected, text: written.join(" "), size: out.blob.size }; } finally { proto.fillText = orig; }
+    });
+    if (!legend.expected.length || !legend.expected.every(n => legend.text.includes(n)) || !legend.text.includes("On the frontier")) bad(`${theme}: phone PNG omitted its numbered HTML key or frontier`);
+    const fits = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector("#chartstage").getBoundingClientRect().right <= innerWidth);
+    if (!fits) bad(`${theme}: phone chart workspace overflows`);
+    await shot(`phone-effort-${theme}`);
+    await p.click(".chartmobile .cmpopen"); await shot(`phone-models-${theme}`);
+    await p.keyboard.press("Escape");
+    if (await p.locator("#cmp").isVisible()) bad("Escape did not close the model sheet");
+    if (withExtra) {
+      await p.evaluate(() => { effChange([],true); secGo("index"); });
+      if (!(await p.locator("#c-index .empty").isVisible())) bad("the empty-chart regression did not produce an empty filtered chart");
+      const empty = await p.evaluate(async () => { const r = await chartPNG(); return { id: r.id, size: r.blob.size }; });
+      if (empty.id !== "index" || empty.size < 1000) bad("empty chart export failed");
+    }
+  } finally { await p.close(); }
+};
+let rows = 0, asof = "", nm = "";
 try {
-  const page = await browser.newPage();
-  const ignorable = u => /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u) || /\/favicon\.ico(\?|$)/.test(u);
+  enqueue(() => runThemeExports("light", true));
+  enqueue(() => runThemeExports("dark", false));
+  const mainPromise = (async () => {
+  const page = await openPage();
   page.on("pageerror", e => problems.push(`pageerror: ${e.message}`));
   page.on("console", m => { const u = m.location()?.url || ""; if (m.type() === "error" && !ignorable(u)) problems.push(`console: ${m.text()}${u ? ` (${u})` : ""}`); });
   await page.goto(url, { waitUntil: "load" });
@@ -81,17 +254,9 @@ try {
     }, id);
     if (!active) problems.push(`${key} did not activate and focus the ${id} tab`);
   }
-  const EXPECTED_CHARTS = ["index", "effort", "effcost", "efflat", "efflevel", "price", "speedq", "speed", "ttft", "blend", "ctx", "ppp", "tasktokens", "tasktime", "taskcost", "tasktotal"];
-  const API_CHARTS = ["price", "blend", "ppp", "taskcost", "tasktotal"];
-  const selectChart = async (p, id) => {
-    const link = p.locator(`[data-chart="${id}"]`);
-    if (await link.evaluate(a => !!a.closest("#chartmore")) && !await link.isVisible()) await p.click("#chartmore summary");
-    await link.click();
-    return true;
-  };
-
-  {
-    const nav = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  enqueue(async () => {
+    const nav = await openSharedPage({ width: 1440, height: 900 });
+    try {
     await nav.goto(url);
     await nav.setViewportSize({ width: 1071, height: 900 });
     if (await nav.locator(".chartnav, .tabs").evaluateAll(rows => rows.some(r => r.scrollWidth > r.clientWidth))) problems.push("header clips navigation at 1071px");
@@ -167,11 +332,12 @@ try {
         || !(await nav.locator("#speedq-front").textContent()).includes("Claude Fable 5.2")) {
       problems.push("speed chart lost its visible secondary measurements or kept the hidden primary");
     }
-    await nav.close();
-  }
+    } finally { await nav.close(); }
+  });
 
-  {
-    const landing = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  enqueue(async () => {
+    const landing = await openSharedPage({ width: 1440, height: 900 });
+    try {
     landing.on("pageerror", e => problems.push(`landing pageerror: ${e.message}`));
     landing.on("console", m => { if (m.type() === "error" && !ignorable(m.location()?.url || "")) problems.push(`landing console: ${m.text()}`); });
     await landing.goto(url);
@@ -199,33 +365,34 @@ try {
     if (!(await landing.isVisible("#c-speed svg")) || !landing.url().includes("chart=speed") || !(await landing.evaluate(() => window.workspaceMarker))) problems.push("chart navigation did not update in place");
     await landing.goto(url+"?chart=nonsense");
     if (!await landing.isVisible("#c-effcost svg")) problems.push("unknown chart did not fall back to cost by effort");
-    await landing.close();
-  }
+    } finally { await landing.close(); }
+  });
 
-  const rows = await page.locator("#board tbody tr[data-m]").count();
+  rows = await page.locator("#board tbody tr[data-m]").count();
   if (!rows) problems.push("Board table has no rows");
   {
     const name = "Qwen4 35B A3B", row = `#board tbody tr[data-m="${name}"]`;
     if (!(await page.locator(row).isVisible())) problems.push(`${name} is missing from the default Board`);
-    const aged = await browser.newPage();
-    try {
-      // Eliminate the release, Index and subscription exemptions without changing the real data.
-      const fixture = html.replace("const ARCHIVE=", `{
-        const name=${JSON.stringify(name)}, model=MODELS.find(m=>m.name===name);
-        model.rel="2000-01-01";
-        delete model.s.aaii;
-        PLANS.forEach(p=>delete p.models[name]);
-      }\nconst ARCHIVE=`);
-      await aged.route(url+"?tab=board", route => route.fulfill({ contentType: "text/html; charset=utf-8", body: fixture }));
-      await aged.goto(url+"?tab=board", { waitUntil: "load" });
-      const kept = await aged.evaluate(n => {
-        const m = byName[n];
-        return m?.rel === "2000-01-01" && val(m, "aaii") == null && !PLANS.some(p => Object.hasOwn(p.models, n)) && !ARCHIVE.has(n);
-      }, name);
-      if (!kept || !(await aged.locator(row).isVisible())) problems.push(`${name} is not kept on the default Board by its pin alone`);
-    } finally { await aged.close(); }
+    enqueue(async () => {
+      const aged = await openSharedPage();
+      try {
+        const fixture = html.replace("const ARCHIVE=", `{
+          const name=${JSON.stringify(name)}, model=MODELS.find(m=>m.name===name);
+          model.rel="2000-01-01";
+          delete model.s.aaii;
+          PLANS.forEach(p=>delete p.models[name]);
+        }\nconst ARCHIVE=`);
+        await aged.route(url+"?tab=board", route => route.fulfill({ contentType: "text/html; charset=utf-8", body: fixture }));
+        await aged.goto(url+"?tab=board", { waitUntil: "load" });
+        const kept = await aged.evaluate(n => {
+          const m = byName[n];
+          return m?.rel === "2000-01-01" && val(m, "aaii") == null && !PLANS.some(p => Object.hasOwn(p.models, n)) && !ARCHIVE.has(n);
+        }, name);
+        if (!kept || !(await aged.locator(row).isVisible())) problems.push(`${name} is not kept on the default Board by its pin alone`);
+      } finally { await aged.close(); }
+    });
   }
-  const asof = await page.textContent("#asof"), nm = await page.textContent("#nmodels");
+  asof = await page.textContent("#asof"); nm = await page.textContent("#nmodels");
   if (asof !== ASOF) problems.push(`Sources ASOF "${asof}" ≠ "${ASOF}"`);
   if (+nm !== nModels) problems.push(`Sources model count ${nm} ≠ ${nModels}`);
   if (!(await page.locator("footer.foot").count())) problems.push("footer is missing");
@@ -445,11 +612,13 @@ try {
     if (!(await page.locator("#p-src.on").isVisible())) problems.push("#foot-src did not open the Sources view");
     if (await page.locator(".rail").isVisible()) problems.push("the filter bar shows on the Sources view");
     for (const id of ["srclist-h", "planlist-h"]) if (!(await page.locator(`.jumps a[href="#${id}"]`).count()) || !(await page.locator(`#${id}`).count())) problems.push(`Sources has no working jump link to #${id}`);
-    const srcDeep = await browser.newPage();
-    try {
-      await srcDeep.goto(url + "?tab=sources", { waitUntil: "load" });
-      if (!(await srcDeep.locator("#p-src.on").isVisible()) || await srcDeep.locator(".rail").isVisible()) problems.push("?tab=sources did not open Sources cleanly");
-    } finally { await srcDeep.close(); }
+    enqueue(async () => {
+      const srcDeep = await openSharedPage();
+      try {
+        await srcDeep.goto(url + "?tab=sources", { waitUntil: "load" });
+        if (!(await srcDeep.locator("#p-src.on").isVisible()) || await srcDeep.locator(".rail").isVisible()) problems.push("?tab=sources did not open Sources cleanly");
+      } finally { await srcDeep.close(); }
+    });
     await page.click('.tab[data-p="board"]');
     if (!(await page.locator("#q").isVisible())) problems.push("the model search did not come back on Overview");
   }
@@ -570,25 +739,30 @@ try {
     if (!page.url().includes("mine=1")) bad("the In my plans filter is not in the URL after it is turned back on");
     await page.click("#minechip");
     await page.evaluate(() => { state.tiers = new Set(["frontier", "challenger"]); render(); });
-    const again = await browser.newPage();
-    await again.goto(url + `?tab=subscriptions&budget=&plans=${pid},not-a-plan&plan=muse-power`, { waitUntil: "load" });
-    if ((await again.evaluate(() => [...state.mine].join())) !== pid) bad("a link's plans= did not restore the picked plans, or kept an unknown id");
-    if ((await again.inputValue("#sbplan")) !== "muse-power") bad("a link's plan= did not select that plan");
-    if (await again.getAttribute('#sbbudget [data-cap="20"]', "aria-pressed") !== "true") bad("empty budget= did not retain the default budget");
-    const legend = await again.evaluate(() => {
-      const plan = PLANS.find(p => p.id === "muse-power");
-      const expected = [...new Set(planPts(plan).filter(q => q.r.cost > 0).map(q => q.m.name))].sort();
-      const shown = [...document.querySelectorAll("#sbmodels > span")].map(e => e.textContent).sort();
-      return expected.length && !expected.includes("Muse Wonder Full") && shown.join("|") === expected.join("|");
+    enqueue(async () => {
+      const again = await openPage();
+      try {
+        await again.goto(url + `?tab=subscriptions&budget=&plans=${pid},not-a-plan&plan=muse-power`, { waitUntil: "load" });
+        if ((await again.evaluate(() => [...state.mine].join())) !== pid) bad("a link's plans= did not restore the picked plans, or kept an unknown id");
+        if ((await again.inputValue("#sbplan")) !== "muse-power") bad("a link's plan= did not select that plan");
+        if (await again.getAttribute('#sbbudget [data-cap="20"]', "aria-pressed") !== "true") bad("empty budget= did not retain the default budget");
+        const legend = await again.evaluate(() => {
+          const plan = PLANS.find(p => p.id === "muse-power");
+          const expected = [...new Set(planPts(plan).filter(q => q.r.cost > 0).map(q => q.m.name))].sort();
+          const shown = [...document.querySelectorAll("#sbmodels > span")].map(e => e.textContent).sort();
+          return expected.length && !expected.includes("Muse Wonder Full") && shown.join("|") === expected.join("|");
+        });
+        if (!legend) bad("the usage chart legend does not match the models with measured cost");
+      } finally { await again.close(); }
     });
-    if (!legend) bad("the usage chart legend does not match the models with measured cost");
-    await again.close();
-    for (const old of ["?tab=charts&chart=price", "#ch-ppp"]) {
-      const o = await browser.newPage();
-      await o.goto(page.url().replace(/[?#].*$/, "") + old, { waitUntil: "load" });
-      if (!(await o.locator("#ch-" + old.replace(/.*[=-]/, "")).isVisible())) bad(`the older link ${old} opens with its chart hidden`);
-      await o.close();
-    }
+    const basePageUrl = page.url().replace(/[?#].*$/, "");
+    for (const old of ["?tab=charts&chart=price", "#ch-ppp"]) enqueue(async () => {
+      const o = await openSharedPage();
+      try {
+        await o.goto(basePageUrl + old, { waitUntil: "load" });
+        if (!(await o.locator("#ch-" + old.replace(/.*[=-]/, "")).isVisible())) bad(`the older link ${old} opens with its chart hidden`);
+      } finally { await o.close(); }
+    });
     await page.click('#lens [data-v="api"]');
     if (!(await page.locator("#board thead th[data-k='price']").count()) || (await page.locator("#board thead th[data-k='plan']").count())) bad("the API lens does not swap the plan column for the blended price");
     if (!page.url().includes("lens=api")) bad("the API lens is not in the URL");
@@ -641,7 +815,6 @@ try {
     if (/plans=|lens=|mine=/.test(page.url())) bad(`clearing the plans left "${page.url().split("?")[1] || ""}" in the URL`);
   }
 
-  const svgScale = svg => svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
   await page.setViewportSize({ width: 1440, height: 900 });
   await selectChart(page, "effcost");
   await page.click("#show-all-models");
@@ -688,15 +861,14 @@ try {
   if (new URL(page.url()).searchParams.get("chart") === "price" || await page.locator("#ch-price").isVisible() || !await page.locator("#ch-effcost").isVisible()) problems.push("an explicit monthly-plan link did not fall back to cost by effort");
   await page.click("#t-bench");
   if (await page.locator("#rankview").count()) await page.click("#rankview");
-  const benchmarkBar = p => p.locator('#benchhost [data-bench-bars="aaii"] svg');
   const singleBar = benchmarkBar(page);
   await singleBar.evaluate(svg => { svg.closest(".card").style.gridColumn = "1 / -1"; });
   if (await singleBar.evaluate(svgScale) > 1.5) problems.push("single-card Benchmarks chart is inflated over 1.5×");
   if (await page.locator("#heatview").count()) await page.click("#heatview");
 
-  {
+  enqueue(async () => {
     const bad = m => problems.push("unified compare: " + m);
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const ctx = await openContext({ viewport: { width: 1440, height: 900 } });
     try {
       const p = await ctx.newPage();
       p.on("pageerror", e => bad(`pageerror: ${e.message}`));
@@ -762,11 +934,11 @@ try {
       await p.goto(url + "?tab=sources#caveats-h");
       if (!(await p.isVisible("#p-src.on #src-h:target"))) bad("legacy Sources anchor needs a new destination");
     } finally { await ctx.close(); }
-  }
+  });
 
-  {
+  enqueue(async () => {
     const bad = m => problems.push("board filter scoping: " + m);
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const ctx = await openContext({ viewport: { width: 1440, height: 900 } });
     try {
       const p = await ctx.newPage();
       p.on("pageerror", e => bad(`pageerror: ${e.message}`));
@@ -809,14 +981,14 @@ try {
       await selectChart(p,"tasktokens");
       if (await count() !== curated) bad("clearing Board filters did not restore curated settings");
     } finally { await ctx.close(); }
-  }
+  });
 
   {
     const bad = m => problems.push("effort lines: " + m);
     const C = "#c-effcost", vp = page.viewportSize();
     await page.setViewportSize({ width: 1440, height: 1000 });
     await selectChart(page, "effcost");
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => !!document.querySelector("#c-effcost svg"));
     let effReady = true;
     for (const id of ["efflat", "effcost"]) {
       if (!(await selectChart(page, id))) { effReady = false; break; }
@@ -836,7 +1008,7 @@ try {
     await toChart();
     const iso = await page.evaluate(c => { const P = effUI.charts[c].P, p = P.find(p => P.every(q => q === p || Math.hypot(q.px - p.px, q.py - p.py) > 30)), r = p.r;
       return { i: p.i, name: p.m.name, level: EFF_NAME[r.e], dd: [String(r.aaii), r.cost != null ? "$"+r.cost : "—", r.speed != null ? r.speed + " tok/s" : "—", r.ttft != null ? r.ttft + " s" : "—"], url: BENCH.aaii.url, n: P.length }; }, C);
-    await page.waitForTimeout(400);
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     const href0 = page.url();
 
     await page.mouse.move(...await at(iso.i));
@@ -928,9 +1100,9 @@ try {
     if (wb.spots !== 3 || wb.ghosts < 5 || wb.pills !== 3) bad(`unexpected Spotlight/Ghost split: ${JSON.stringify(wb)}`);
     if (wb.cal !== 1 || !wb.verdict || !wb.receipt.includes("Index Δ")) bad(`missing verdict headline or A<->B caliper receipt: ${JSON.stringify(wb)}`);
 
-    // S1: SVG (and narrow-desktop .effnums legend) never overlaps #effreceipt at 1280x800, 1024x720, or 820x720, and Swap/Clear remain clickable.
-    for (const [vw, vh] of [[1280, 800], [1024, 720], [820, 720]]) {
-      const vpPage = await browser.newPage({ viewport: { width: vw, height: vh } });
+    for (const [vw, vh] of [[1280, 800], [1024, 720], [820, 720]]) enqueue(async () => {
+      const vpPage = await openSharedPage({ width: vw, height: vh });
+      try {
       vpPage.on("pageerror", e => bad(`viewport ${vw}x${vh} pageerror: ${e.message}`));
       await vpPage.goto(url, { waitUntil: "load" });
       await vpPage.evaluate(() => document.fonts.ready);
@@ -1008,8 +1180,8 @@ try {
           bad(`1024x720 Time vs intelligence Low caliper tags or fractional Wait Δ failed: ${JSON.stringify(latLow)}`);
         }
       }
-      await vpPage.close();
-    }
+      } finally { await vpPage.close(); }
+    });
 
     await page.click('#effdial [data-dial="high"]');
     const highSlice = await page.evaluate(c => ({
@@ -1124,69 +1296,67 @@ try {
     const swappedUrl = page.url();
     const swappedPair = await page.locator("#effreceipt .wb-pair").textContent();
     if (!swappedUrl.includes("cal=claude-opus-5.5@max,gpt-6.3-astra@max")) bad(`Swap did not serialize cal URL: ${swappedUrl}`);
-    const calPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-    await calPage.goto(swappedUrl, { waitUntil: "load" });
-    if ((await calPage.locator("#effreceipt .wb-pair").textContent()) !== swappedPair) bad("swapped caliper did not survive reload");
-    await calPage.click('#effreceipt [data-cal="clear"]');
-    if (!calPage.url().includes("cal=0")) bad(`Clear did not write cal=0: ${calPage.url()}`);
-    await calPage.reload({ waitUntil: "load" });
-    if (await calPage.locator("#c-effcost .effcal").count() !== 0) bad("cleared caliper (cal=0) did not survive reload");
-    // S10 revalidation: Swap -> hide Max -> Measure from A on Fable Low must not retain hidden Max anchor in URL or display fallback pair.
-    await calPage.goto(url, { waitUntil: "load" });
-    await calPage.click('#effreceipt [data-cal="swap"]');
-    if (!(await calPage.locator('#cmpeff [data-e="max"]').isVisible())) await calPage.click("#cmpeff-menu summary");
-    await calPage.click('#cmpeff [data-e="max"]');
-    await calPage.evaluate(() => setCalAnchor(0, "Claude Fable 5.2", "low"));
-    const reval = await calPage.evaluate(() => ({
-      calParam: new URL(location.href).searchParams.get("cal") || "",
-      pair: (document.querySelector("#effreceipt .wb-pair")?.textContent || "").trim()
-    }));
-    if (reval.calParam.includes("@max") || !reval.calParam.startsWith("claude-fable-5.2@low,") || !reval.pair.includes("Claude Fable 5.2 Low")) {
-      bad(`Measure from A after hiding Max retained hidden anchor: ${JSON.stringify(reval)}`);
-    }
-    // S14: After Clear, Shift+clicking two distinct points (Fable Low then High) creates a caliper and updates URL.
-    await calPage.goto(url, { waitUntil: "load" });
-    await calPage.click('#effreceipt [data-cal="clear"]');
-    const shiftPts = await calPage.evaluate(() => {
-      const ch = effUI.charts["#c-effcost"], b = ch.svg.getBoundingClientRect(), k = b.width / ch.g.W;
-      const xy = (m, e) => { const p = ch.P.find(x => x.m.name === m && x.r.e === e); return [b.left + p.px * k, b.top + p.py * k]; };
-      return [xy("Claude Fable 5.2", "low"), xy("Claude Fable 5.2", "high")];
+    enqueue(async () => {
+      const calPage = await openSharedPage({ width: 1440, height: 1000 });
+      try {
+        await calPage.goto(swappedUrl, { waitUntil: "load" });
+        if ((await calPage.locator("#effreceipt .wb-pair").textContent()) !== swappedPair) bad("swapped caliper did not survive reload");
+        await calPage.click('#effreceipt [data-cal="clear"]');
+        if (!calPage.url().includes("cal=0")) bad(`Clear did not write cal=0: ${calPage.url()}`);
+        await calPage.reload({ waitUntil: "load" });
+        if (await calPage.locator("#c-effcost .effcal").count() !== 0) bad("cleared caliper (cal=0) did not survive reload");
+        await calPage.goto(url, { waitUntil: "load" });
+        await calPage.click('#effreceipt [data-cal="swap"]');
+        if (!(await calPage.locator('#cmpeff [data-e="max"]').isVisible())) await calPage.click("#cmpeff-menu summary");
+        await calPage.click('#cmpeff [data-e="max"]');
+        await calPage.evaluate(() => setCalAnchor(0, "Claude Fable 5.2", "low"));
+        const reval = await calPage.evaluate(() => ({
+          calParam: new URL(location.href).searchParams.get("cal") || "",
+          pair: (document.querySelector("#effreceipt .wb-pair")?.textContent || "").trim()
+        }));
+        if (reval.calParam.includes("@max") || !reval.calParam.startsWith("claude-fable-5.2@low,") || !reval.pair.includes("Claude Fable 5.2 Low")) {
+          bad(`Measure from A after hiding Max retained hidden anchor: ${JSON.stringify(reval)}`);
+        }
+        await calPage.goto(url, { waitUntil: "load" });
+        await calPage.click('#effreceipt [data-cal="clear"]');
+        const shiftPts = await calPage.evaluate(() => {
+          const ch = effUI.charts["#c-effcost"], b = ch.svg.getBoundingClientRect(), k = b.width / ch.g.W;
+          const xy = (m, e) => { const p = ch.P.find(x => x.m.name === m && x.r.e === e); return [b.left + p.px * k, b.top + p.py * k]; };
+          return [xy("Claude Fable 5.2", "low"), xy("Claude Fable 5.2", "high")];
+        });
+        await calPage.keyboard.down("Shift");
+        await calPage.mouse.click(...shiftPts[0]);
+        await calPage.mouse.click(...shiftPts[1]);
+        await calPage.keyboard.up("Shift");
+        const s14 = await calPage.evaluate(() => ({
+          calCount: document.querySelectorAll("#c-effcost .effcal").length,
+          calParam: new URL(location.href).searchParams.get("cal") || "",
+          pair: (document.querySelector("#effreceipt .wb-pair")?.textContent || "").trim()
+        }));
+        if (s14.calCount !== 1 || s14.calParam !== "claude-fable-5.2@low,claude-fable-5.2@high" || !s14.pair.includes("Claude Fable 5.2 Low")) {
+          bad(`Shift+click two points after Clear did not create caliper: ${JSON.stringify(s14)}`);
+        }
+        await calPage.evaluate(() => setCalAnchor(1, "GPT-6.3 Astra", "persistent"));
+        if (!calPage.url().includes("gpt-6.3-astra@persistent")) bad(`Cost chart did not serialize Astra Persistent anchor: ${calPage.url()}`);
+        await selectChart(calPage, "efflat");
+        if (calPage.url().includes("@persistent")) bad(`Switching to Time vs intelligence retained unplottable @persistent in URL: ${calPage.url()}`);
+        await selectChart(calPage, "effcost");
+        await calPage.evaluate(() => { state.cmp.cal = [{ m: "GPT-6.3 Astra", e: "medium" }, { m: "GPT-6.2 Sol", e: "max" }]; renderEffLines(); });
+        const same1 = (await calPage.locator("#effreceipt").textContent()).trim();
+        await calPage.click('#effreceipt [data-cal="swap"]');
+        const same2 = (await calPage.locator("#effreceipt").textContent()).trim();
+        if (!same1.includes("Same cost") || !same2.includes("Same cost")) bad(`Equal-cost comparison reported misleading ratio: ${JSON.stringify([same1, same2])}`);
+        await calPage.setViewportSize({ width: 390, height: 844 });
+        await calPage.goto(url + "?cal=gemini-4-neon@xhigh,claude-fable-5.2@low", { waitUntil: "load" });
+        const badgeCol = await calPage.evaluate(() => {
+          const tags = [...document.querySelectorAll("#c-effcost .caliper-tag-bg")].map(el => el.getBoundingClientRect());
+          const badges = [...document.querySelectorAll("#c-effcost .effbadge")].map(el => el.getBoundingClientRect());
+          const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) > 0 && Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) > 0;
+          return { tags: tags.length, badges: badges.length, hits: badges.filter(b => tags.some(t => ov(b, t))).length };
+        });
+        if (badgeCol.tags !== 2 || !badgeCol.badges || badgeCol.hits > 0) bad(`390x844 caliper tags overlapped numbered badges: ${JSON.stringify(badgeCol)}`);
+      } finally { await calPage.close(); }
     });
-    await calPage.keyboard.down("Shift");
-    await calPage.mouse.click(...shiftPts[0]);
-    await calPage.mouse.click(...shiftPts[1]);
-    await calPage.keyboard.up("Shift");
-    const s14 = await calPage.evaluate(() => ({
-      calCount: document.querySelectorAll("#c-effcost .effcal").length,
-      calParam: new URL(location.href).searchParams.get("cal") || "",
-      pair: (document.querySelector("#effreceipt .wb-pair")?.textContent || "").trim()
-    }));
-    if (s14.calCount !== 1 || s14.calParam !== "claude-fable-5.2@low,claude-fable-5.2@high" || !s14.pair.includes("Claude Fable 5.2 Low")) {
-      bad(`Shift+click two points after Clear did not create caliper: ${JSON.stringify(s14)}`);
-    }
-    // S15: Switching Cost -> Time with Astra Persistent drops @persistent from URL.
-    await calPage.evaluate(() => setCalAnchor(1, "GPT-6.3 Astra", "persistent"));
-    if (!calPage.url().includes("gpt-6.3-astra@persistent")) bad(`Cost chart did not serialize Astra Persistent anchor: ${calPage.url()}`);
-    await selectChart(calPage, "efflat");
-    if (calPage.url().includes("@persistent")) bad(`Switching to Time vs intelligence retained unplottable @persistent in URL: ${calPage.url()}`);
-    // S17: Equal task costs ($1.01 Astra Medium vs $1.01 GPT-6.2 Sol Max) report "Same cost" in both directions.
-    await selectChart(calPage, "effcost");
-    await calPage.evaluate(() => { state.cmp.cal = [{ m: "GPT-6.3 Astra", e: "medium" }, { m: "GPT-6.2 Sol", e: "max" }]; renderEffLines(); });
-    const same1 = (await calPage.locator("#effreceipt").textContent()).trim();
-    await calPage.click('#effreceipt [data-cal="swap"]');
-    const same2 = (await calPage.locator("#effreceipt").textContent()).trim();
-    if (!same1.includes("Same cost") || !same2.includes("Same cost")) bad(`Equal-cost comparison reported misleading ratio: ${JSON.stringify([same1, same2])}`);
-    // S16: At 390x844, Neon Extra High vs Fable Low places caliper tags without overlapping any numbered badge.
-    await calPage.setViewportSize({ width: 390, height: 844 });
-    await calPage.goto(url + "?cal=gemini-4-neon@xhigh,claude-fable-5.2@low", { waitUntil: "load" });
-    const badgeCol = await calPage.evaluate(() => {
-      const tags = [...document.querySelectorAll("#c-effcost .caliper-tag-bg")].map(el => el.getBoundingClientRect());
-      const badges = [...document.querySelectorAll("#c-effcost .effbadge")].map(el => el.getBoundingClientRect());
-      const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) > 0 && Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) > 0;
-      return { tags: tags.length, badges: badges.length, hits: badges.filter(b => tags.some(t => ov(b, t))).length };
-    });
-    if (badgeCol.tags !== 2 || !badgeCol.badges || badgeCol.hits > 0) bad(`390x844 caliper tags overlapped numbered badges: ${JSON.stringify(badgeCol)}`);
-    await calPage.close();
 
     await page.click('[data-cmp="reset-view"]');
     if (await page.locator(`${C} .effcal`).count() !== 1) bad("Reset view did not restore the default A<->B caliper");
@@ -1227,29 +1397,32 @@ try {
   }
 
   for (const theme of ["dark", "light"]) await page.click(`.themesw button[data-t="${theme}"]`);
-  {
-    const fresh = async (u, viewport = { width: 1440, height: 900 }) => {
-      const p = await browser.newPage({ viewport });
-      p.on("pageerror", e => problems.push(`comparison pageerror: ${e.message}`));
-      await p.goto(u, { waitUntil: "load" });
-      await p.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
-      return p;
-    };
-    const snap = p => p.evaluate(() => {
-      const bars = document.querySelector(".top").offsetHeight + document.querySelector(".rail").offsetHeight;
-      const cards = [...document.querySelectorAll("#p-quad .card[id^='ch-']")].filter(c => c.getClientRects().length);
-      const under = cards.filter(c => c.getBoundingClientRect().top <= bars + 16).pop();
-      const pressed = s => [...document.querySelectorAll(s)].map(b => `${b.dataset.k || b.dataset.scale || b.dataset.cmp}=${b.getAttribute("aria-pressed")}`).join(" ");
-      return { tab: document.documentElement.dataset.tab, panel: document.querySelector(".panel.on").id,
-        section: under ? under.id : cards.length ? cards[0].id : null, named: state.sec,
-        picks: [...(state.effSel || [])].join("|"), chips: [...document.querySelectorAll("#efflist button[aria-pressed=true]")].map(b => b.dataset.m).sort().join("|"),
-        hide: [...state.cmp.hideEff].sort().join(","), linear: state.cmp.linear, pareto: state.cmp.pareto, labels: state.cmp.labels,
-        effort: pressed("#cmpeff .chip"), scale: pressed(".seg [data-scale]"), toggles: pressed('#cmp [data-cmp="pareto"], #cmp [data-cmp="labels"]'),
-        count: document.querySelector("#effnote").textContent.split(" ")[0], search: location.search };
-    });
-    const same = (what, a, b, keys) => { for (const k of keys) if (a[k] !== b[k]) problems.push(`${what}: ${k} "${b[k]}" ≠ "${a[k]}"`); };
+  await page.click("#t-board");
+  for (const sel of ['#tierchips .chip[aria-pressed="true"]', '#lens button[aria-pressed="true"]', '.themesw button[aria-pressed="true"]']) {
+    const el = page.locator(sel).first();
+    await el.hover();
+    const same = await el.evaluate(e => { const s = getComputedStyle(e); return s.color === s.backgroundColor; });
+    if (same) problems.push(`hovering pressed control ${sel} turns its text invisible against its background`);
+  }
+  await page.close();
+  })();
+  const snap = p => p.evaluate(() => {
+    const bars = document.querySelector(".top").offsetHeight + document.querySelector(".rail").offsetHeight;
+    const cards = [...document.querySelectorAll("#p-quad .card[id^='ch-']")].filter(c => c.getClientRects().length);
+    const under = cards.filter(c => c.getBoundingClientRect().top <= bars + 16).pop();
+    const pressed = s => [...document.querySelectorAll(s)].map(b => `${b.dataset.k || b.dataset.scale || b.dataset.cmp}=${b.getAttribute("aria-pressed")}`).join(" ");
+    return { tab: document.documentElement.dataset.tab, panel: document.querySelector(".panel.on").id,
+      section: under ? under.id : cards.length ? cards[0].id : null, named: state.sec,
+      picks: [...(state.effSel || [])].join("|"), chips: [...document.querySelectorAll("#efflist button[aria-pressed=true]")].map(b => b.dataset.m).sort().join("|"),
+      hide: [...state.cmp.hideEff].sort().join(","), linear: state.cmp.linear, pareto: state.cmp.pareto, labels: state.cmp.labels,
+      effort: pressed("#cmpeff .chip"), scale: pressed(".seg [data-scale]"), toggles: pressed('#cmp [data-cmp="pareto"], #cmp [data-cmp="labels"]'),
+      count: document.querySelector("#effnote").textContent.split(" ")[0], search: location.search };
+  });
+  const same = (what, a, b, keys) => { for (const k of keys) if (a[k] !== b[k]) problems.push(`${what}: ${k} "${b[k]}" ≠ "${a[k]}"`); };
 
+  enqueue(async () => {
     const a = await fresh(url+"?tab=charts");
+    try {
     const def = await snap(a);
     if (!/^\?tab=(charts|compare)$/.test(def.search)) problems.push(`default Compare URL should be ?tab=charts or ?tab=compare, got "${def.search}"`);
     if (def.linear || def.pareto || !def.labels || def.hide) problems.push("comparison defaults are not log scale, no Pareto line, labels on, no level hidden");
@@ -1283,7 +1456,7 @@ try {
       const KEYS = ["tab", "panel", "section", "named", "picks", "chips", "hide", "linear", "pareto", "labels", "effort", "scale", "toggles", "count", "search"];
       for (const n of [1, 2]) {
         const b = await fresh(url + A.search);
-        await b.waitForTimeout(250);
+        await b.waitForFunction(() => document.querySelector("#ch-efflat")?.getClientRects().length > 0);
         same(`URL round trip ${n}`, A, await snap(b), KEYS);
         if (n === 2) {
           await b.click('.themesw button[data-t="dark"]');
@@ -1335,11 +1508,13 @@ try {
       if (D.picks !== def.picks) problems.push(`?tab=charts opened the visitor's saved picks "${D.picks}" instead of the defaults "${def.picks}"`);
       await a.evaluate(() => { try { localStorage.removeItem("fb-effpick"); } catch (e) {} });
     }
-    await a.close();
+    } finally { await a.close(); }
+  });
 
-    {
-      const ph = await fresh(url+"?tab=board", { width: 390, height: 844 });
-      await ph.evaluate(() => scrollTo(0, 1600)); await ph.waitForTimeout(200);
+  enqueue(async () => {
+      const ph = await fresh(url+"?tab=board", { width: 390, height: 844 }, true);
+      try {
+      await ph.evaluate(() => { scrollTo(0, 1600); return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
       const pin = await ph.evaluate(() => ({ rail: document.querySelector(".rail").getBoundingClientRect().bottom, tabs: document.querySelector(".tabs").getBoundingClientRect().top }));
       if (!(pin.rail <= 140)) problems.push(`phone: the pinned header and filters end ${Math.round(pin.rail)}px down, over 140`);
       if (!(pin.tabs >= -1)) problems.push("phone: the tab row scrolled out of view");
@@ -1408,8 +1583,11 @@ try {
         });
         if (!tipResult) problems.push("phone: global chart tooltip did not stay on screen or dismiss on tab switch");
       } else problems.push("phone: no single-card benchmark chart to measure");
-      await ph.close();
-      const ps = await fresh(url + "?tab=subscriptions", { width: 390, height: 844 });
+      } finally { await ph.close(); }
+  });
+  enqueue(async () => {
+      const ps = await fresh(url + "?tab=subscriptions", { width: 390, height: 844 }, true);
+      try {
       await ps.click("#sball");
       for (const width of [320, 360, 768, 1024, 390]) {
         await ps.setViewportSize({ width, height: 844 });
@@ -1462,10 +1640,12 @@ try {
       });
       if (!tablet.four || tablet.gridOverflow > 1 || tablet.sheetOverflow > 1) problems.push(`tablet: the four-plan Compare sheet overflows or is incomplete: ${JSON.stringify(tablet)}`);
       if (!tablet.unmeasured) problems.push("the Compare sheet mislabels the unmeasured Muse Wonder Full setting");
-      await ps.close();
-    }
+      } finally { await ps.close(); }
+  });
 
-    const m = await fresh(url + "?tab=charts&chart=effcost", { width: 390, height: 844 });
+  enqueue(async () => {
+    const m = await fresh(url + "?tab=charts&chart=effcost", { width: 390, height: 844 }, true);
+    try {
     if (await m.locator("#cmp").isVisible()) problems.push("phone: comparison controls are inline instead of in the sheet");
     const n0 = await m.textContent(".chartmobile .cmpopen .cmpn");
     await m.click(".chartmobile .cmpopen");
@@ -1496,121 +1676,19 @@ try {
       if (!lay.after.length) problems.push(`phone: no legend under the chart to check (pareto ${pareto})`);
       if (lay.after.length) for (const e of lay.after) if (e.top < lay.bottom - 0.5) problems.push(`phone: pinned card (bottom ${lay.bottom}) covers .${e.cls} (top ${e.top}), pareto ${pareto}`);
     }
-    await page.click("#t-board");
-    for (const sel of ['#tierchips .chip[aria-pressed="true"]', '#lens button[aria-pressed="true"]', '.themesw button[aria-pressed="true"]']) {
-      const el = page.locator(sel).first();
-      await el.hover();
-      const same = await el.evaluate(e => { const s = getComputedStyle(e); return s.color === s.backgroundColor; });
-      if (same) problems.push(`hovering pressed control ${sel} turns its text invisible against its background`);
-    }
     await m.setViewportSize({ width: 360, height: 800 });
     const row1 = await m.evaluate(() => Math.abs(document.querySelector(".brand").getBoundingClientRect().top - document.querySelector(".headtools").getBoundingClientRect().top));
     if (row1 > 12) problems.push(`360px phone: theme switcher wrapped onto a second row (${Math.round(row1)}px below brand)`);
-    await m.close();
-  }
+    } finally { await m.close(); }
+  });
 
-  {
-    const p = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-    p.on("pageerror", e => problems.push(`chart workspace pageerror: ${e.message}`));
-    await p.goto(url + "?tab=charts&lens=api", { waitUntil: "load" });
-    await p.evaluate(() => document.fonts.ready);
-    const bad = m => problems.push("chart workspace: " + m);
-    const output = process.env.SCREENSHOT_DIR;
-    if (output) mkdirSync(output, { recursive: true });
-    const shot = async name => { if (output) { await p.mouse.move(1, 1); await p.screenshot({ path: join(output, name + ".png") }); } };
-    const sel = p.locator("nav[aria-label='Charts']");
-    let exportedCount = 0;
-    if (!(await sel.isVisible())) {
-      bad("chart navigation is missing");
-    } else {
-      const ids = await p.locator("[data-chart]").evaluateAll(nodes => nodes.map(a => a.dataset.chart));
-      if (ids.length !== EXPECTED_CHARTS.length || EXPECTED_CHARTS.some(id => !ids.includes(id))) bad(`chart navigation mismatch: ${ids.join(", ")}`);
-      const first = sel.locator("a").first();
-      await first.focus();
-      if (!await first.evaluate(a => document.activeElement === a)) bad("chart links cannot receive keyboard focus");
-      await first.press("Enter");
-      if (!await p.isVisible("#ch-effcost")) bad("Enter did not activate the first chart link");
-      await p.click("#pricing-tool");
-      if (!await p.locator("[data-chart]").evaluateAll((links,api)=>links.every(a=>a.hidden===api.includes(a.dataset.chart)),API_CHARTS)) bad("monthly-plan lens did not hide API chart links");
-      await p.click("#pricing-tool");
-      if (await p.locator('#ch-ctx .legend i').count() !== 2 || !(await p.locator('#ch-ctx .legend').textContent()).includes('Grouped: open weights')) bad('missing ownership key for grouped context bars');
-      await selectChart(p, "efflevel");
-      if (!(await p.evaluate(() => { state.effLv = "max"; renderCharts(MODELS.filter(m => m.name === "Gemini 4 Neon")); const ok = state.effLv !== "max" && !!document.querySelector("#c-efflevel svg"); renderCharts(filtered()); return ok; }))) bad("same-effort sidebar failed to follow available-level fallback");
-      for (const theme of ["light", "dark"]) {
-        await p.click(`.themesw [data-t="${theme}"]`);
-        for (const id of ids) {
-          await selectChart(p, id);
-          if ((await p.locator('#chartstage > .card:visible').count()) !== 1 || !(await p.locator("#ch-" + id).isVisible())) bad(`${id}: not the sole active panel`);
-          const grid = await p.locator(`#ch-${id} .gridline`).evaluateAll(ls => ls.every(l => l.getAttribute("y1") === l.getAttribute("y2") && getComputedStyle(l).strokeDasharray !== "none"));
-          if (!grid) bad(`${id}: a gridline is vertical or solid`);
-          const axes = await p.locator(`#ch-${id} .axtitle`).evaluateAll(ts => ts.every(t => getComputedStyle(t).textTransform !== "uppercase"));
-          if (!axes) bad(`${id}: an axis uses uppercase styling`);
-          const generated = await p.evaluate(async () => {
-            const calls = [], proto = CanvasRenderingContext2D.prototype, original = proto.fillText, draw = proto.drawImage; let plotPixels = 0;
-            proto.fillText = function(t, ...args) { calls.push(t); return original.call(this, t, ...args); };
-            proto.drawImage = function(image, ...args) {
-              if (image instanceof HTMLImageElement) { const c = document.createElement("canvas"); c.width = image.naturalWidth; c.height = image.naturalHeight; const x = c.getContext("2d"); draw.call(x, image, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) plotPixels++; }
-              return draw.call(this, image, ...args);
-            };
-            try {
-              const out = await chartPNG(), im = await createImageBitmap(out.blob), c = document.createElement("canvas");
-              c.width = im.width; c.height = im.height; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
-              const data = x.getImageData(0, 0, c.width, c.height).data, bg = [...data.slice(0, 4)]; let different = 0;
-              for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 40) different++;
-              return { id: out.id, type: out.blob.type, size: out.blob.size, width: im.width, height: im.height, bg, different, plotPixels, text: calls.join(" ") };
-            } finally { proto.fillText = original; proto.drawImage = draw; }
-          });
-          const bg = theme === "dark" ? [22, 26, 31, 255] : [255, 255, 255, 255];
-          if (generated.id !== id || generated.type !== "image/png" || generated.size < 3000 || generated.width < 640 || generated.height < 300 || generated.different < 1000 || generated.plotPixels < 200 || generated.bg.join() !== bg.join()) bad(`${theme}/${id}: invalid or blank PNG ${JSON.stringify(generated)}`);
-          if (!generated.text.includes("Frontier Board") || !generated.text.includes(ASOF)) bad(`${id}: PNG omitted its snapshot footer`);
-        }
-        await selectChart(p, "effcost");
-        const [download] = await Promise.all([p.waitForEvent("download"), p.click("#download-chart")]);
-        const chunks = []; for await (const b of await download.createReadStream()) chunks.push(b); const png = Buffer.concat(chunks);
-        if (png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" || download.suggestedFilename() !== `frontier-board-effcost-${theme}.png`) bad("Download PNG did not download the active chart with its theme");
-        if (output) writeFileSync(join(output, `export-desktop-${theme}.png`), png);
-        await p.waitForFunction(() => !document.querySelector("#download-chart").disabled);
-        await shot(`desktop-effort-${theme}`);
-        await selectChart(p, "index"); await shot(`desktop-index-${theme}`);
-      }
-      exportedCount = ids.length;
-      const colours = await p.evaluate(() => {
-        const all = effCands().map(m => m.name); effChange(all); const before = all.map(effColor);
-        effChange([...all].reverse()); const reordered = all.map(effColor); cmpResetModels();
-        const groups = [...new Set(MODELS.map(m => m.prov))].map(prov => MODELS.filter(m => m.prov === prov).map(modelColor));
-        return { stable: before.join() === reordered.join(), distinct: groups.every(g => new Set(g).size === g.length), coloured: before.every(c => c !== "var(--ink-3)" && CSS.supports("color", c)) };
-      });
-      if (!colours.stable || !colours.distinct || !colours.coloured) bad(`model colours are unstable, duplicate or grey: ${JSON.stringify(colours)}`);
-      await p.setViewportSize({ width: 390, height: 844 });
-      await p.waitForTimeout(250);
-      for (const theme of ["light", "dark"]) {
-        await p.click(`.themesw [data-t="${theme}"]`);
-        await selectChart(p, "effcost");
-        await p.evaluate(() => { state.cmp.pareto = true; renderEffLines(); });
-        const legend = await p.evaluate(async () => {
-          const expected = [...document.querySelectorAll("#c-effcost .effnums li")].map(e => e.textContent.trim()), written = [];
-          const proto = CanvasRenderingContext2D.prototype, orig = proto.fillText; proto.fillText = function(t, ...a) { written.push(t); return orig.call(this, t, ...a); };
-          try { const out = await chartPNG(); return { expected, text: written.join(" "), size: out.blob.size }; } finally { proto.fillText = orig; }
-        });
-        if (!legend.expected.length || !legend.expected.every(n => legend.text.includes(n)) || !legend.text.includes("On the frontier")) bad(`${theme}: phone PNG omitted its numbered HTML key or frontier`);
-        const fits = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector("#chartstage").getBoundingClientRect().right <= innerWidth);
-        if (!fits) bad(`${theme}: phone chart workspace overflows`);
-        await shot(`phone-effort-${theme}`);
-        await p.click(".chartmobile .cmpopen"); await shot(`phone-models-${theme}`);
-        await p.keyboard.press("Escape");
-        if (await p.locator("#cmp").isVisible()) bad("Escape did not close the model sheet");
-      }
-      await p.evaluate(() => { effChange([],true); secGo("index"); });
-      if (!(await p.locator("#c-index .empty").isVisible())) bad("the empty-chart regression did not produce an empty filtered chart");
-      const empty = await p.evaluate(async () => { const r = await chartPNG(); return { id: r.id, size: r.blob.size }; });
-      if (empty.id !== "index" || empty.size < 1000) bad("empty chart export failed");
-    }
-    await p.close();
-    console.log(`${exportedCount} chart types exported in both themes; desktop/phone visual regressions checked${output ? `; screenshots: ${output}` : ""}`);
-  }
+  await mainPromise;
+  await Promise.all(bgDone);
+  console.log(`${exportedCount} chart types exported in both themes; desktop/phone visual regressions checked${output ? `; screenshots: ${output}` : ""}`);
 
   console.log(`${rows} board rows · ${nm} models · ${nPlans} plans · ASOF ${asof}`);
 } finally {
+  await sharedCtx.close();
   await browser.close();
   server.close();
 }
