@@ -131,7 +131,7 @@ for (const [n, p] of Object.entries(PRICES)) {
   for (const f of ["in", "out"]) if (typeof p[f] !== "number") err(`PRICES["${n}"]: ${f} must be a number`);
 }
 
-for (const e of checkAATasks(html)) err(e);
+for (const e of checkAATasks(html, { BENCH, MODELS, EFFORT })) err(e);
 
 const planAsof = latestDate(PLAN_ASOF);
 if (!planAsof) err(`PLAN_ASOF "${PLAN_ASOF}" is unreadable — use "D Mon YYYY"`);
